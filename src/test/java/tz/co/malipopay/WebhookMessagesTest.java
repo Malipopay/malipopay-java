@@ -47,7 +47,7 @@ class WebhookMessagesTest {
         return (String) new Gson().fromJson(body, Map.class).get("event");
     }
 
-    /** The signature as this SDK's check takes it: the hex part, with no sha256= in front. */
+    /** The signature: what comes after sha256= in the header. */
     private static String hex(String body, String secret) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
@@ -90,6 +90,33 @@ class WebhookMessagesTest {
     void aWrongSecretIsRefused(String body) {
         assertThrows(MalipopayException.class,
                 () -> new Webhooks(SECRET).constructEvent(body, hex(body, "whsec_other")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("messages")
+    void theHeaderIsTakenAsItArrives(String body) {
+        Webhooks webhooks = new Webhooks(SECRET);
+        String signature = hex(body, SECRET);
+        assertTrue(webhooks.verify(body, "sha256=" + signature));
+        assertTrue(webhooks.verify(body, signature)); // the signature alone keeps working
+        assertEquals(name(body), webhooks.constructEvent(body, "sha256=" + signature).get("event"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("messages")
+    void everyOtherHeaderIsRefused(String body) {
+        Webhooks webhooks = new Webhooks(SECRET);
+        String signature = hex(body, SECRET);
+        String changed = body.replace("\"amount\":", "\"amount\":1");
+        assertFalse(webhooks.verify(changed, "sha256=" + signature), "a changed body");
+        assertFalse(webhooks.verify(body + " ", "sha256=" + signature), "one more space in the body");
+        assertFalse(webhooks.verify(body, "sha256=" + hex(body, "whsec_other")), "a wrong secret");
+        for (String header : Arrays.asList(null, "", "sha256=", "sha256=sha256=" + signature, "sha1=" + signature,
+                "SHA256=" + signature, "=" + signature, " sha256=" + signature, signature + "sha256=",
+                "sha256=" + signature.substring(1), "sha256=" + signature + "0")) {
+            assertFalse(webhooks.verify(body, header), () -> "the header " + header);
+            assertThrows(MalipopayException.class, () -> webhooks.constructEvent(body, header), () -> "the header " + header);
+        }
     }
 
     @Test

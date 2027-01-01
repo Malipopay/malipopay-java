@@ -179,11 +179,9 @@ import java.util.Map;
 
 Webhooks webhooks = new Webhooks("whsec_your_webhook_secret"); // or client.webhooks()
 
-// The header is sha256=<signature>. Take the first part off.
-String signature = signatureHeader.replaceFirst("^sha256=", "");
-
 try {
-    Map<String, Object> event = webhooks.constructEvent(rawBody, signature);
+    // The body exactly as it arrived, and the X-Malipopay-Signature header.
+    Map<String, Object> event = webhooks.constructEvent(rawBody, signatureHeader);
     System.out.println(event.get("event") + " for " + event.get("reference"));
 } catch (MalipopayException e) {
     return 401; // The signature is wrong: refuse the request

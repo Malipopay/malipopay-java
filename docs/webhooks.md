@@ -42,8 +42,7 @@ public class MalipopayWebhookController {
 
         Map<String, Object> event;
         try {
-            // The header is sha256=<signature>. Take the first part off.
-            event = webhooks.constructEvent(payload, signature.replaceFirst("^sha256=", ""));
+            event = webhooks.constructEvent(payload, signature);
         } catch (MalipopayException e) {
             return ResponseEntity.status(401)
                     .body(Map.of("error", "Invalid signature"));
@@ -126,8 +125,7 @@ public class MalipopayWebhookController {
 
         Map<String, Object> event;
         try {
-            // The header is sha256=<signature>. Take the first part off.
-            event = webhooks.constructEvent(payload, signature.replaceFirst("^sha256=", ""));
+            event = webhooks.constructEvent(payload, signature);
         } catch (MalipopayException e) {
             return ResponseEntity.status(401).body(Map.of("error", "Invalid signature"));
         }
@@ -221,8 +219,7 @@ public class MalipopayWebhookServlet extends HttpServlet {
 
         Map<String, Object> event;
         try {
-            // The header is sha256=<signature>. Take the first part off.
-            event = webhooks.constructEvent(payload, signature.replaceFirst("^sha256=", ""));
+            event = webhooks.constructEvent(payload, signature);
         } catch (MalipopayException e) {
             resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             resp.getWriter().write("{\"error\": \"Invalid signature\"}");
@@ -266,16 +263,15 @@ public class MalipopayWebhookServlet extends HttpServlet {
 
 ## Signature Verification
 
-The `Webhooks` class checks that a request comes from Malipopay, using HMAC-SHA256. The header is `sha256=` and then the signature. The check in this version takes the signature alone, so take the first part off, as the examples do.
+The `Webhooks` class checks that a request comes from Malipopay, using HMAC-SHA256. Give it the `X-Malipopay-Signature` header as it arrives: `sha256=` and then the signature.
+
+**Use the body exactly as it arrived.** The signature is over those bytes. A body that was read into an object and written out again can differ in a space or in the order of the fields, and is then refused.
 
 ```java
 Webhooks webhooks = new Webhooks("whsec_your_webhook_secret");
 
-// The header is sha256=<signature>. Take the first part off.
-String signature = signatureHeader.replaceFirst("^sha256=", "");
-
 try {
-    Map<String, Object> event = webhooks.constructEvent(rawBody, signature);
+    Map<String, Object> event = webhooks.constructEvent(rawBody, signatureHeader);
     System.out.println(event.get("event") + " for " + event.get("reference"));
 } catch (MalipopayException e) {
     return 401; // The signature is wrong: refuse the request

@@ -18,6 +18,7 @@ import java.util.Map;
 public class Webhooks {
 
     private static final String HMAC_SHA256 = "HmacSHA256";
+    private static final String PREFIX = "sha256=";
     private final String secret;
     private final Gson gson;
 
@@ -29,8 +30,9 @@ public class Webhooks {
     /**
      * Verify a webhook signature against the raw request body.
      *
-     * @param payload   the raw request body string
-     * @param signature the signature from the webhook header
+     * @param payload   the request body exactly as it arrived, before any JSON parsing
+     * @param signature the X-Malipopay-Signature header as it arrived: sha256= and then
+     *                  the signature. The signature alone is taken too.
      * @return true if the signature is valid
      */
     public boolean verify(String payload, String signature) {
@@ -41,10 +43,11 @@ public class Webhooks {
             return false;
         }
 
+        String given = signature.startsWith(PREFIX) ? signature.substring(PREFIX.length()) : signature;
         String computed = computeHmac(payload);
         return MessageDigest.isEqual(
                 computed.getBytes(StandardCharsets.UTF_8),
-                signature.getBytes(StandardCharsets.UTF_8)
+                given.getBytes(StandardCharsets.UTF_8)
         );
     }
 
@@ -54,8 +57,8 @@ public class Webhooks {
      * <p>The name is in {@code event}, and every field is at the top level. An event
      * this version does not know is returned too. Numbers arrive as {@code Double}.
      *
-     * @param payload   the raw request body string
-     * @param signature the signature from the webhook header
+     * @param payload   the request body exactly as it arrived, before any JSON parsing
+     * @param signature the X-Malipopay-Signature header as it arrived
      * @return the event
      * @throws MalipopayException if verification fails
      */
