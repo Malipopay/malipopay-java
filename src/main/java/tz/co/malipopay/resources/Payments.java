@@ -32,6 +32,7 @@ public class Payments {
 
     /**
      * Disburse funds.
+     * Needs a dashboard sign-in, not open to API keys yet.
      */
     public ApiResponse<Object> disburse(Map<String, Object> params) {
         return client.post("/api/v1/payment/disbursement", params);
@@ -81,6 +82,7 @@ public class Payments {
 
     /**
      * Approve a payment.
+     * Needs a dashboard sign-in, not open to API keys yet.
      */
     public ApiResponse<Object> approve(Map<String, Object> params) {
         return client.post("/api/v1/payment/approve", params);

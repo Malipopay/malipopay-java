@@ -1,61 +1,42 @@
-import tz.co.malipopay.ApiResponse;
 import tz.co.malipopay.Malipopay;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Example: Create and manage invoices via Malipopay.
+ * Example: make an invoice, and record a payment in cash.
  */
 public class CreateInvoice {
 
+    @SuppressWarnings("unchecked")
     public static void main(String[] args) {
         Malipopay client = new Malipopay("your-api-key");
 
         try {
-            // Create a customer first
-            Map<String, Object> customerParams = new HashMap<>();
-            customerParams.put("firstname", "John");
-            customerParams.put("lastname", "Doe");
-            customerParams.put("email", "john@example.com");
-            customerParams.put("phoneNumber", "255712345678");
+            // The customer is saved by itself, by phone number
+            Map<String, Object> invoice = (Map<String, Object>) client.invoices().create(Map.of(
+                "type", "INVOICE",  // leave it out to make a draft
+                "customer", Map.of(
+                    "firstname", "Juma",
+                    "lastname", "Bakari",
+                    "phoneNumber", "255712345678"
+                ),
+                "items", List.of(
+                    Map.of("name", "Website", "description", "Website development", "quantity", 1, "unit_price", 2000000, "tax_code", 1),
+                    Map.of("name", "Hosting", "description", "Hosting, per month", "quantity", 12, "unit_price", 50000, "tax_code", 1)),
+                "due_date", "2027-02-15",
+                "notes", "Thank you for your business"
+            )).getData();
 
-            ApiResponse<Object> customerResponse = client.customers().create(customerParams);
-            System.out.println("Customer created: " + customerResponse.getData());
+            System.out.println("Invoice: " + invoice.get("invoice_no"));
+            System.out.println("Total: " + invoice.get("total"));
 
-            // Create an invoice
-            Map<String, Object> item = new HashMap<>();
-            item.put("name", "Web Development");
-            item.put("quantity", 1);
-            item.put("price", 500000);
-
-            List<Map<String, Object>> items = new ArrayList<>();
-            items.add(item);
-
-            Map<String, Object> invoiceParams = new HashMap<>();
-            invoiceParams.put("customerId", "customer-id-here");
-            invoiceParams.put("items", items);
-            invoiceParams.put("currency", "TZS");
-            invoiceParams.put("dueDate", "2026-05-01");
-
-            ApiResponse<Object> invoiceResponse = client.invoices().create(invoiceParams);
-            System.out.println("Invoice created: " + invoiceResponse.getData());
-
-            // List all invoices
-            ApiResponse<Object> invoices = client.invoices().list();
-            System.out.println("All invoices: " + invoices.getData());
-
-            // Record a payment against the invoice
-            Map<String, Object> paymentParams = new HashMap<>();
-            paymentParams.put("invoiceId", "invoice-id-here");
-            paymentParams.put("amount", 500000);
-            paymentParams.put("method", "mobile_money");
-
-            ApiResponse<Object> paymentResponse = client.invoices().recordPayment(paymentParams);
-            System.out.println("Payment recorded: " + paymentResponse.getData());
-
+            // The customer paid a part in cash
+            client.invoices().recordPayment(Map.of(
+                "invoice_no", invoice.get("invoice_no"),
+                "amount", 500000,
+                "channel", "CASH"
+            ));
         } catch (Exception e) {
             System.err.println("Error: " + e.getMessage());
         }

@@ -60,7 +60,6 @@ public class QuickStart {
         Map<String, Object> params = new HashMap<>();
         params.put("amount", 5000);
         params.put("phoneNumber", "255712345678");
-        params.put("provider", "Vodacom");  // M-Pesa
 
         Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
 
@@ -170,11 +169,10 @@ public class PaymentService {
         this.malipopay = malipopay;
     }
 
-    public String collectPayment(int amount, String phone, String provider) {
+    public String collectPayment(int amount, String phone) {
         Map<String, Object> params = new HashMap<>();
         params.put("amount", amount);
         params.put("phoneNumber", phone);
-        params.put("provider", provider);
 
         Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
         return (String) result.get("reference");
@@ -184,9 +182,9 @@ public class PaymentService {
 
 ## What's Next?
 
-- [Payments](payments.md) -- Collect mobile money, disburse funds, verify transactions.
-- [Customers](customers.md) -- Create and manage customer records.
-- [Invoices](invoices.md) -- Generate invoices with line items and tax.
+- [Payments](payments.md) -- Collect from a phone, share payment links, check a payment.
+- [Customers](customers.md) -- Check a number, and look a customer up.
+- [Invoices](invoices.md) -- Bill a customer, and record what they pay.
 - [SMS](sms.md) -- Send transactional and bulk SMS messages.
 - [Webhooks](webhooks.md) -- Receive real-time payment notifications.
 - [Error Handling](error-handling.md) -- Handle failures gracefully.

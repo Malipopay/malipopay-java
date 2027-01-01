@@ -1,189 +1,107 @@
 # Invoices
 
-The Invoices resource lets you create professional invoices, track payments against them, and manage the invoice lifecycle from draft to paid. This is useful for businesses that need to bill customers before collecting payment -- freelancers, service providers, and B2B operations.
+Bill a customer, and record what they pay you.
 
-All invoice methods are accessed via `malipopay.invoices()`.
-
-## Creating an Invoice
+## Make an invoice
 
 ```java
 import tz.co.malipopay.Malipopay;
-import tz.co.malipopay.exceptions.MalipopayException;
 
-import java.util.*;
+import java.util.List;
+import java.util.Map;
 
-Malipopay malipopay = new Malipopay("your-api-key");
+Malipopay malipopay = new Malipopay(System.getenv("MALIPOPAY_API_KEY"));
 
-try {
-    Map<String, Object> item1 = new HashMap<>();
-    item1.put("description", "Web Development - Landing Page");
-    item1.put("quantity", 1);
-    item1.put("unitPrice", 500000);
+Map<String, Object> invoice = (Map<String, Object>) malipopay.invoices().create(Map.of(
+    "type", "INVOICE",  // leave it out to make a draft
+    "customer", Map.of(
+        "firstname", "Juma",
+        "lastname", "Bakari",
+        "phoneNumber", "255712345678"
+    ),
+    "items", List.of(
+        Map.of("name", "Website", "description", "Website development", "quantity", 1, "unit_price", 2000000, "tax_code", 1),
+        Map.of("name", "Hosting", "description", "Hosting, per month", "quantity", 12, "unit_price", 50000, "tax_code", 1)),
+    "due_date", "2027-02-15",
+    "notes", "Thank you for your business"
+)).getData();
 
-    Map<String, Object> item2 = new HashMap<>();
-    item2.put("description", "Hosting Setup (1 year)");
-    item2.put("quantity", 1);
-    item2.put("unitPrice", 150000);
-
-    Map<String, Object> params = new HashMap<>();
-    params.put("customerName", "Amina Juma");
-    params.put("customerPhone", "255712345678");
-    params.put("customerEmail", "amina@example.com");
-    params.put("dueDate", "2024-04-30");
-    params.put("items", List.of(item1, item2));
-    params.put("tax", 18);   // VAT percentage
-    params.put("notes", "Payment due within 30 days. Thank you for your business!");
-
-    Map<String, Object> invoice = (Map<String, Object>) malipopay.invoices().create(params).getData();
-
-    System.out.println("Invoice created: " + invoice.get("invoiceNo"));
-    System.out.println("Total: TZS " + invoice.get("total"));
-} catch (MalipopayException e) {
-    System.err.println("Error: " + e.getMessage());
-}
+System.out.println(invoice.get("invoice_no"));
+System.out.println(invoice.get("total")); // worked out from the lines
+System.out.println(invoice.get("amount_due"));
 ```
 
-### Line Items
+| Field | |
+| --- | --- |
+| `items` | Needed, at least one line |
+| `customer` | `firstname`, `lastname`, `phoneNumber` and, if you like, `email` and `business_name`. Without a phone number it is a walk-in customer |
+| `type` | `INVOICE`, or `DRAFT`, which is what you get without it |
+| `due_date` | Like `2027-02-15`. Without it, an invoice follows your payment terms |
+| `invoice_date`, `notes`, `footer`, `currency` | Optional. The currency is `TZS` unless you say otherwise |
 
-Each item in the `items` list should include:
+Each line:
 
-| Field         | Type    | Description                          |
-|---------------|---------|--------------------------------------|
-| `description` | String  | What the charge is for               |
-| `quantity`    | int     | Number of units                      |
-| `unitPrice`   | int    | Price per unit in TZS               |
+| Field | |
+| --- | --- |
+| `name` | Needed. The name of the product or service |
+| `description` | Needed. This is the text on the invoice |
+| `quantity` | Needed, more than zero |
+| `unit_price` | Needed. It includes VAT, unless you add `price_includes_vat` with false |
+| `tax_code` | Needed. The tax class: 1 to 5, for A to E |
+| `item_code` | The number of a product in your catalogue (`product_no`). **Without it, the line is also saved as a new product in your catalogue**, with this name and price |
+| `discount` | Optional, in shillings |
 
-The server calculates subtotal, tax, and total automatically.
+The names are written with `_`: `unit_price`, not `unitPrice`. The server works out the totals and the tax, so you do not send them.
 
-### Tax
+An invoice above the limit your business has set waits for a second person. Its status is then `AWAITING_APPROVAL`.
 
-The `tax` field is a percentage. Pass `18` for 18% VAT (Tanzania's standard rate). Pass `0` or omit it for tax-exempt invoices.
+## Record a payment
 
-## Retrieving an Invoice
-
-### By ID
+For money that did not come through Malipopay, such as cash or a bank transfer. **A payment on the invoice itself, through its own link or payment number, is recorded without you. Do not record it again.**
 
 ```java
-Map<String, Object> invoice = (Map<String, Object>) malipopay.invoices().get("64a1b2c3d4e5f6a7b8c9d0e1").getData();
+malipopay.invoices().recordPayment(Map.of(
+    "invoice_no", "INV-0042",  // or invoice_id
+    "amount", 500000,
+    "channel", "CASH",
+    "reference", "RCPT-001"  // optional
+));
 ```
 
-## Listing Invoices
+A part of the amount is fine: the invoice then has `payment_status` `PARTIAL`, and it becomes `PAID` when nothing is left. An amount above what is owed is refused.
+
+## Find invoices
 
 ```java
-// All invoices
-Map<String, Object> invoices = (Map<String, Object>) malipopay.invoices().list().getData();
+// By the id Malipopay gave it
+Map<String, Object> invoice = (Map<String, Object>) malipopay.invoices().get("65b2c3d4e5f6a7b8c9d0e1f2").getData();
 
-// Paginated
-Map<String, Object> filters = new HashMap<>();
-filters.put("page", 1);
-filters.put("limit", 20);
-
-Map<String, Object> page = (Map<String, Object>) malipopay.invoices().list(filters).getData();
-
-List<Map<String, Object>> items = (List<Map<String, Object>>) page.get("items");
-for (Map<String, Object> inv : items) {
-    System.out.println(inv.get("invoiceNo") + " - " + inv.get("customerName") + " - TZS " + inv.get("total"));
-}
+// The paid ones, page 2
+Map<String, Object> paid = (Map<String, Object>) malipopay.invoices().list(Map.of(
+    "payment_status", "PAID",
+    "page", 2,
+    "limit", 20
+)).getData();
 ```
 
-## Recording a Payment
+`list` also filters on `status`, `type` and `invoice_no`.
 
-When a customer pays (partially or fully) against an invoice:
+| Field | Values |
+| --- | --- |
+| `status` | `CREATED`, `DRAFT`, `AWAITING_APPROVAL`, `APPROVED`, `OPENED`, `VIEWED`, `OVERDUE`, `PAID`, `REJECTED`, `CUSTOMER_REJECTED`, `CANCELLED`, `FAILED` |
+| `payment_status` | `UNPAID`, `PARTIAL`, `PAID` |
 
-```java
-Map<String, Object> params = new HashMap<>();
-params.put("invoiceId", "64a1b2c3d4e5f6a7b8c9d0e1");
-params.put("amount", 350000);
-params.put("paymentMethod", "mobile_money");
-params.put("reference", "PAY-2024-00123");
-params.put("notes", "Partial payment received via M-Pesa");
+To hear it when an invoice is paid, use the `invoice.paid` [webhook](./webhooks.md).
 
-malipopay.invoices().recordPayment(params);
-```
+## Calls that need a dashboard sign-in
 
-This is useful when:
+These calls are in the SDK, but the server answers an API key with an error. They need a dashboard sign-in and are not open to API keys yet. Use the [dashboard](https://pay.malipopay.co.tz) for now.
 
-- A customer pays in installments.
-- You receive payment through a channel outside Malipopay.
-- You want to track cash or bank transfer payments against the same invoice.
+| Call | What it does |
+| --- | --- |
+| `invoices().approveDraft` | Turn a draft into an invoice |
 
-## Approving a Draft Invoice
+## Next
 
-Invoices start as drafts for internal review. Once approved, the invoice becomes final:
-
-```java
-Map<String, Object> params = new HashMap<>();
-params.put("invoiceId", "64a1b2c3d4e5f6a7b8c9d0e1");
-
-malipopay.invoices().approveDraft(params);
-```
-
-### Draft Workflow
-
-1. **Create** the invoice -- it starts as a draft.
-2. **Review** internally -- check amounts, line items, customer details.
-3. **Approve** the draft -- the invoice is now active.
-4. **Collect payment** or wait for the customer to pay via a payment link.
-5. **Record payment** once funds are received.
-
-## Complete Example: Invoice-to-Payment Flow
-
-```java
-import tz.co.malipopay.Malipopay;
-import tz.co.malipopay.exceptions.MalipopayException;
-
-import java.util.*;
-
-Malipopay malipopay = new Malipopay("your-api-key");
-
-// 1. Create the invoice
-Map<String, Object> consultingItem = new HashMap<>();
-consultingItem.put("description", "Consulting Services (40 hrs)");
-consultingItem.put("quantity", 40);
-consultingItem.put("unitPrice", 50000);
-
-Map<String, Object> travelItem = new HashMap<>();
-travelItem.put("description", "Travel Expenses");
-travelItem.put("quantity", 1);
-travelItem.put("unitPrice", 200000);
-
-Map<String, Object> invoiceParams = new HashMap<>();
-invoiceParams.put("customerName", "Baraka Enterprises Ltd");
-invoiceParams.put("customerPhone", "255754987654");
-invoiceParams.put("customerEmail", "accounts@baraka.co.tz");
-invoiceParams.put("dueDate", "2024-04-15");
-invoiceParams.put("items", List.of(consultingItem, travelItem));
-invoiceParams.put("tax", 18);
-
-Map<String, Object> invoice = (Map<String, Object>) malipopay.invoices().create(invoiceParams).getData();
-String invoiceId = (String) invoice.get("_id");
-System.out.println("Created invoice: " + invoice.get("invoiceNo"));
-
-// 2. Approve the draft
-Map<String, Object> approveParams = new HashMap<>();
-approveParams.put("invoiceId", invoiceId);
-malipopay.invoices().approveDraft(approveParams);
-
-// 3. Collect payment via mobile money
-try {
-    Map<String, Object> paymentParams = new HashMap<>();
-    paymentParams.put("amount", invoice.get("total"));
-    paymentParams.put("phoneNumber", "255754987654");
-    paymentParams.put("provider", "Vodacom");
-
-    Map<String, Object> payment = (Map<String, Object>) malipopay.payments().collect(paymentParams).getData();
-
-    // 4. Record the payment against the invoice
-    Map<String, Object> recordParams = new HashMap<>();
-    recordParams.put("invoiceId", invoiceId);
-    recordParams.put("amount", invoice.get("total"));
-    recordParams.put("paymentMethod", "mobile_money");
-    recordParams.put("reference", payment.get("reference"));
-
-    malipopay.invoices().recordPayment(recordParams);
-
-    System.out.println("Invoice paid in full!");
-} catch (MalipopayException e) {
-    System.err.println("Payment collection failed: " + e.getMessage());
-}
-```
+- [Payments](./payments.md): collect from a customer
+- [Webhooks](./webhooks.md): hear it when an invoice is paid

@@ -36,7 +36,6 @@ Malipopay client = new Malipopay("your-api-key");
 ApiResponse<Object> response = client.payments().collect(Map.of(
     "amount", 5000,
     "phoneNumber", "255712345678",
-    "provider", "Vodacom",
     "reference", "ORDER-001"
 ));
 
@@ -72,83 +71,95 @@ MalipopayConfig config = new MalipopayConfig.Builder()
 ### Payments
 
 ```java
-// Initiate a payment
-client.payments().initiate(params);
+// Collect from a phone
+Map<String, Object> payment = (Map<String, Object>) client.payments().collect(Map.of(
+    "description", "Order #1234",
+    "amount", 10000,
+    "phoneNumber", "255712345678",
+    "reference", "ORDER-1234"  // your own, so you can find the payment again
+)).getData();
 
-// Collect mobile money
-client.payments().collect(params);
+// What is the payment's status?
+Map<String, Object> status = (Map<String, Object>) client.payments().verify("ML00001").getData();
 
-// Disburse funds
-client.payments().disburse(params);
+// Find it by your own reference
+Map<String, Object> found = (Map<String, Object>) client.payments().search(Map.of("customerReference", "ORDER-1234")).getData();
 
-// Pay now
-client.payments().payNow(params);
-
-// Verify a payment
-client.payments().verify("reference");
-
-// Get payment by reference
-client.payments().get("reference");
-
-// List payments
-client.payments().list();
-client.payments().list(queryParams);
-
-// Search payments
-client.payments().search(queryParams);
-
-// Approve a payment
-client.payments().approve(params);
-
-// Retry a failed payment
-client.payments().retry("reference");
-
-// Create a payment link
-client.payments().createLink(params);
+// A page where the customer pays
+Map<String, Object> link = (Map<String, Object>) client.payments().createLink(Map.of("amount", 25000, "phoneNumber", "255712345678")).getData();
 ```
+
+Amounts are whole shillings. Every field is in the [payments guide](docs/payments.md).
 
 ### Customers
 
 ```java
-client.customers().create(params);
-client.customers().list();
-client.customers().get("customer-id");
-client.customers().search(queryParams);
-client.customers().verify(params);
+// The name the network has for a number
+Map<String, Object> customer = (Map<String, Object>) client.customers().verify(Map.of("phoneNumber", "255712345678")).getData();
+
+// A customer you have
+Map<String, Object> known = (Map<String, Object>) client.customers().get("64a1b2c3d4e5f6a7b8c9d0e1").getData();
 ```
+
+A customer is saved by itself when you collect from a number or make an invoice for one.
 
 ### Invoices
 
 ```java
-client.invoices().create(params);
-client.invoices().list();
-client.invoices().get("invoice-id");
-client.invoices().recordPayment(params);
-client.invoices().approveDraft(params);
+Map<String, Object> invoice = (Map<String, Object>) client.invoices().create(Map.of(
+    "type", "INVOICE",
+    "customer", Map.of(
+        "firstname", "John",
+        "lastname", "Doe",
+        "phoneNumber", "255712345678"
+    ),
+    "items", List.of(
+        Map.of("name", "Web development", "description", "Web development", "quantity", 1, "unit_price", 500000, "tax_code", 1)),
+    "due_date", "2027-05-01"
+)).getData();
+
+// Cash, or a transfer that did not come through Malipopay
+client.invoices().recordPayment(Map.of(
+    "invoice_no", "INV-0042",
+    "amount", 500000,
+    "channel", "CASH"
+));
 ```
+
+Every field is in the [invoice guide](docs/invoices.md).
 
 ### Products
 
 ```java
-client.products().create(params);
-client.products().list();
-client.products().get("product-id");
-```
-
-### Transactions
-
-```java
-client.transactions().list();
-client.transactions().get("transaction-id");
-client.transactions().search(queryParams);
+Map<String, Object> products = (Map<String, Object>) client.products().list().getData();
+Map<String, Object> product = (Map<String, Object>) client.products().get("64a1b2c3d4e5f6a7b8c9d0e1").getData();
 ```
 
 ### Account
 
 ```java
-client.account().transactions();
 client.account().reconciliation();
 ```
+
+This call takes no filters: it returns the whole report.
+
+### Calls that need a dashboard sign-in
+
+These calls are in the SDK, but the server answers an API key with an error. They need a dashboard sign-in and are not open to API keys yet. Use the [dashboard](https://pay.malipopay.co.tz) for now.
+
+| Call | What it does |
+| --- | --- |
+| `payments().disburse` | Send money out |
+| `payments().approve` | Approve a payout |
+| `customers().create` | Add a customer |
+| `customers().list` | List your customers |
+| `customers().search` | Search your customers |
+| `invoices().approveDraft` | Turn a draft into an invoice |
+| `products().create` | Add a product |
+| `transactions().list` | List transactions |
+| `transactions().get` | One transaction |
+| `transactions().search` | Search transactions |
+| `account().transactions` | Account transactions |
 
 ### SMS
 

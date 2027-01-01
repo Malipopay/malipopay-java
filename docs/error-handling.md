@@ -30,7 +30,6 @@ try {
     Map<String, Object> params = new HashMap<>();
     params.put("amount", 15000);
     params.put("phoneNumber", "255712345678");
-    params.put("provider", "Vodacom");
 
     Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
 } catch (MalipopayException e) {
@@ -64,11 +63,11 @@ try {
 
 ### No Permission (403)
 
-Your API key is valid but may not do this. There is no exception of its own: look at the status.
+Your API key is valid but may not do this. There is no exception of its own: look at the status. Some calls are not open to API keys yet. They are listed under "Calls that need a dashboard sign-in" in the [README](../README.md).
 
 ```java
 try {
-    malipopay.payments().disburse(params);
+    malipopay.payments().createLink(Map.of("amount", 50000, "phoneNumber", "255712345678"));
 } catch (MalipopayException e) {
     if (e.getStatusCode() == 403) {
         System.err.println("Permission denied: " + e.getMessage());
@@ -101,7 +100,6 @@ try {
     Map<String, Object> params = new HashMap<>();
     params.put("amount", -500);
     params.put("phoneNumber", "07123");
-    params.put("provider", "InvalidNetwork");
 
     malipopay.payments().collect(params);
 } catch (ValidationException e) {
@@ -167,7 +165,6 @@ try {
     Map<String, Object> params = new HashMap<>();
     params.put("amount", 30000);
     params.put("phoneNumber", "255712345678");
-    params.put("provider", "Vodacom");
 
     Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
     System.out.println("Payment initiated: " + result.get("reference"));
@@ -208,7 +205,6 @@ Map<String, Object> params = new HashMap<>();
 params.put("reference", reference);
 params.put("amount", 25000);
 params.put("phoneNumber", "255712345678");
-params.put("provider", "Vodacom");
 
 try {
     malipopay.payments().collect(params);
@@ -248,7 +244,5 @@ The SDK repeats reads by itself, up to 3 times. Calls that create, send or chang
 |---------------|-------|----------|
 | `Invalid API key` | Wrong or expired key | Regenerate in the dashboard |
 | `Phone number must start with 255` | Wrong format | Use `255712345678`, not `0712345678` |
-| `Amount must be at least 1000` | Amount too low | Check provider minimum |
-| `Invalid provider` | Typo in provider | Use: `Vodacom`, `Airtel`, `Tigo`, `Halotel`, `TTCL` |
 | `Insufficient balance` | Low account balance | Top up in the dashboard |
 | `Request timeout` | API didn't respond in time | For a payment, check its status by reference first. Then increase the timeout |

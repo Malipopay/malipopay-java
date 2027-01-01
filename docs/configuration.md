@@ -231,6 +231,6 @@ export MALIPOPAY_WEBHOOK_SECRET=whsec_abc123def456
 ## What's Next?
 
 - [Getting Started](getting-started.md) -- Install the SDK and make your first payment.
-- [Payments](payments.md) -- Collect and disburse funds.
+- [Payments](payments.md) -- Collect money and share payment links.
 - [Webhooks](webhooks.md) -- Receive real-time payment notifications.
 - [Error Handling](error-handling.md) -- Understand and handle API errors.

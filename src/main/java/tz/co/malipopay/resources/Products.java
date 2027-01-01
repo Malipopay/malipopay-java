@@ -18,6 +18,7 @@ public class Products {
 
     /**
      * Create a new product.
+     * Needs a dashboard sign-in, not open to API keys yet.
      */
     public ApiResponse<Object> create(Map<String, Object> params) {
         return client.post("/api/v1/product", params);
