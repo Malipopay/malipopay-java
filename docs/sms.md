@@ -79,12 +79,12 @@ Bad sender IDs: `My Shop` (spaces), `A_VERY_LONG_NAME` (too long), `$CASH$` (spe
 
 ## Complete Example: Payment Receipt via SMS
 
-A receipt goes out when the money has arrived, not when you ask for it. Send it from your [webhook handler](webhooks.md), when `payment.confirmed` arrives:
+A receipt goes out when the money has arrived, not when you ask for it. Send it from your [webhook handler](webhooks.md), when the whole order is paid. `Payments.paidInFull` is in that guide: `payment.confirmed` also comes for a part payment.
 
 ```java
 static void sendReceipt(Malipopay malipopay, Map<String, Object> event) {
     Map<?, ?> customer = (Map<?, ?>) event.get("customer");
-    if (customer == null || customer.get("phoneNumber") == null) {
+    if (!Payments.paidInFull(event) || customer == null || customer.get("phoneNumber") == null) {
         return;
     }
     long amount = ((Number) event.get("amount")).longValue();

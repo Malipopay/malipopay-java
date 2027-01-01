@@ -1,6 +1,8 @@
 package tz.co.malipopay;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.reflect.TypeToken;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -162,11 +164,92 @@ class WebhookMessagesTest {
         assertEquals(5, examples().size());
     }
 
+    /** The examples that act on a payment. */
+    static List<String> acting() throws IOException {
+        List<String> names = new ArrayList<>();
+        for (Map.Entry<String, List<String>> example : examples().entrySet()) {
+            if (String.join("\n", example.getValue()).contains("case \"payment.confirmed\"")) {
+                names.add(example.getKey());
+            }
+        }
+        return names;
+    }
+
+    @Test
+    void theExamplesThatActOnAPaymentWereFound() throws IOException {
+        assertEquals(3, acting().size());
+    }
+
+    private static String payment(Map<String, Object> fields) throws IOException {
+        Map<String, Object> payment = new Gson().fromJson(messages().get(0), new TypeToken<LinkedHashMap<String, Object>>() {}.getType());
+        payment.putAll(fields);
+        return new GsonBuilder().serializeNulls().create().toJson(payment);
+    }
+
+    /** An order of 45,000 counts as paid only when the status says so and the amount covers it. */
+    @ParameterizedTest
+    @MethodSource("acting")
+    void onlyAWholePaymentCountsAsPaid(String example) throws Exception {
+        runExample(example, loader -> {
+            for (Map<String, Object> whole : List.<Map<String, Object>>of(Map.of(), Map.of("status", "PAID"), Map.of("amount", 50000))) {
+                String said = saidAbout(loader, payment(whole));
+                assertTrue(said.contains("Paid in full: ML00001"), whole + ": " + said);
+                assertFalse(said.contains("Not paid in full"), whole + ": " + said);
+            }
+            Map<String, Object> noOrder = new LinkedHashMap<>();
+            noOrder.put("customerReference", null);
+            for (Map<String, Object> less : List.of(Map.<String, Object>of("status", "PARTIAL", "amount", 20000),
+                    Map.<String, Object>of("status", "PARTIAL"), Map.<String, Object>of("amount", 44999),
+                    noOrder, Map.<String, Object>of("customerReference", "ORDER-9999"))) {
+                String said = saidAbout(loader, payment(less));
+                assertTrue(said.contains("Not paid in full: ML00001"), less + ": " + said);
+                assertFalse(said.contains("Paid in full"), less + ": " + said);
+            }
+        });
+    }
+
+    private static String saidAbout(ClassLoader loader, String body) throws Exception {
+        PrintStream out = System.out;
+        ByteArrayOutputStream said = new ByteArrayOutputStream();
+        try {
+            System.setOut(new PrintStream(said, true));
+            assertEquals(200, run(loader, body, "sha256=" + hex(body, SECRET)));
+        } finally {
+            System.setOut(out);
+        }
+        return said.toString();
+    }
+
     @ParameterizedTest
     @MethodSource("exampleNames")
     void theGuidesExampleRunsOnARealMessage(String example) throws Exception {
+        runExample(example, loader -> {
+            for (String body : messages()) {
+                String header = "sha256=" + hex(body, SECRET);
+                assertEquals(401, run(loader, body.replace("\"amount\":", "\"amount\":1"), header), name(body));
+                assertEquals(401, run(loader, body, "sha256=" + hex(body, "whsec_other")), name(body));
+                saidAbout(loader, body);
+            }
+            assertTrue(saidAbout(loader, messages().get(0)).contains("ML00001"));
+        });
+    }
+
+    private interface Check {
+        void with(ClassLoader loader) throws Exception;
+    }
+
+    /** Compiles an example with the guide's own check beside it, and hands it over loaded. */
+    private void runExample(String example, Check check) throws Exception {
         Path folder = Files.createTempDirectory("malipopay");
         Map<String, String> sources = new LinkedHashMap<>(FRAMEWORKS);
+        // The merchant's own records: one order of 45,000.
+        sources.put("Orders", "public class Orders { public static Long total(String reference) {"
+                + " return \"ORDER-1001\".equals(reference) ? 45000L : null; } }");
+        for (String code : blocks(Path.of("docs/webhooks.md"))) {
+            if (code.contains("boolean paidInFull(")) {
+                sources.put("Payments", code);
+            }
+        }
         for (String code : examples().get(example)) {
             Matcher type = Pattern.compile("^(?:public )?(?:final )?class (\\w+)", Pattern.MULTILINE).matcher(code);
             if (type.find()) {
@@ -196,23 +279,13 @@ class WebhookMessagesTest {
         ByteArrayOutputStream problems = new ByteArrayOutputStream();
         assertEquals(0, compiler.run(null, null, problems, command.toArray(new String[0])), problems::toString);
 
-        PrintStream out = System.out;
-        ByteArrayOutputStream said = new ByteArrayOutputStream();
         try (URLClassLoader loader = new URLClassLoader(new URL[] {folder.toUri().toURL()}, getClass().getClassLoader())) {
-            System.setOut(new PrintStream(said, true));
-            for (String body : messages()) {
-                String header = "sha256=" + hex(body, SECRET);
-                assertEquals(200, run(loader, body, header), name(body));
-                assertEquals(401, run(loader, body.replace("\"amount\":", "\"amount\":1"), header), name(body));
-                assertEquals(401, run(loader, body, "sha256=" + hex(body, "whsec_other")), name(body));
-            }
+            check.with(loader);
         } finally {
-            System.setOut(out);
             try (Stream<Path> files = Files.walk(folder)) {
                 files.sorted((a, b) -> b.compareTo(a)).forEach(file -> file.toFile().delete());
             }
         }
-        assertTrue(said.toString().contains("ML00001"), said.toString());
     }
 
     /** Hands the message to whichever class the example has, as its framework would. */

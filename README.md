@@ -188,7 +188,7 @@ try {
 }
 ```
 
-The event names, the fields and a full example are in the [webhook guide](docs/webhooks.md).
+Before you hand over anything, check `status` and `amount`: `payment.confirmed` also comes when only part of the amount has arrived. The event names, the fields and a full example are in the [webhook guide](docs/webhooks.md).
 
 ## Error Handling
 

@@ -23,6 +23,8 @@
 
 ### Guides
 
+- **Check the status and the amount before you hand over anything.** `payment.confirmed` also comes when only part of the amount has arrived. Every example now does both checks, and compares with the price in your own records. Look for this in your code.
+- The webhook guide says which header carries which signature while you change the webhook secret.
 - **The payment statuses are the real ones.** A paid payment is `SUCCESSFUL` or `PAID`. The guides said `SUCCESS`, which no payment ever has, so a check for it never saw a paid payment. Look for it in your code.
 - **The timeout is in milliseconds.** The guides said seconds. With `.timeout(30)` the SDK waits 30 milliseconds, so check your own setting.
 - The configuration examples now use `new MalipopayConfig.Builder()`, which exists. They used `MalipopayConfig.builder()`, which does not.

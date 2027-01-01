@@ -53,10 +53,13 @@ public class MalipopayWebhookController {
         Object reference = event.get("reference");
         switch (name) {
             case "payment.confirmed":
-                // status is PARTIAL when only part of the amount has arrived.
-                // Your own reference is in customerReference. Numbers arrive as Double.
-                long amount = ((Number) event.get("amount")).longValue();
-                System.out.println("Paid: " + reference + ", TZS " + amount + ", " + event.get("status"));
+                // Also comes for a part payment. Payments.paidInFull is further down in this guide.
+                long amount = ((Number) event.get("amount")).longValue(); // numbers arrive as Double
+                if (Payments.paidInFull(event)) {
+                    System.out.println("Paid in full: " + reference + ", TZS " + amount);
+                } else {
+                    System.out.println("Not paid in full: " + reference + ", TZS " + amount + ", " + event.get("status"));
+                }
                 break;
             case "payment.failed":
                 System.out.println("Not paid: " + reference + ". " + event.get("message"));
@@ -174,8 +177,12 @@ public class MalipopayEventListener {
 
         switch (name) {
             case "payment.confirmed":
-                // Update the order, send a receipt, etc.
-                System.out.println("Paid: " + message.get("reference"));
+                // Also comes for a part payment. Payments.paidInFull is further down in this guide.
+                if (Payments.paidInFull(message)) {
+                    System.out.println("Paid in full: " + message.get("reference"));
+                } else {
+                    System.out.println("Not paid in full: " + message.get("reference"));
+                }
                 break;
             case "payment.failed":
                 System.out.println("Not paid: " + message.get("reference"));
@@ -236,10 +243,13 @@ public class MalipopayWebhookServlet extends HttpServlet {
         Object reference = event.get("reference");
         switch (name) {
             case "payment.confirmed":
-                // status is PARTIAL when only part of the amount has arrived.
-                // Your own reference is in customerReference. Numbers arrive as Double.
-                long amount = ((Number) event.get("amount")).longValue();
-                System.out.println("Paid: " + reference + ", TZS " + amount + ", " + event.get("status"));
+                // Also comes for a part payment. Payments.paidInFull is further down in this guide.
+                long amount = ((Number) event.get("amount")).longValue(); // numbers arrive as Double
+                if (Payments.paidInFull(event)) {
+                    System.out.println("Paid in full: " + reference + ", TZS " + amount);
+                } else {
+                    System.out.println("Not paid in full: " + reference + ", TZS " + amount + ", " + event.get("status"));
+                }
                 break;
             case "payment.failed":
                 System.out.println("Not paid: " + reference + ". " + event.get("message"));
@@ -279,6 +289,17 @@ try {
 ```
 
 Never skip verification, even during development.
+
+### When you change the webhook secret
+
+If the old and the new secret work side by side for a time, every message carries two signatures:
+
+| Header | Made with |
+| --- | --- |
+| `X-Malipopay-Signature` | the old secret |
+| `X-Malipopay-Signature-New` | the new secret |
+
+After that time there is only `X-Malipopay-Signature`, made with the new secret. The SDK checks the one header you hand it. To change over without losing a message, check `X-Malipopay-Signature` with the secret you have now. If it does not fit and the second header is there, check that one with the same secret. Refuse the message when neither fits.
 
 ## Event Types
 
@@ -340,13 +361,31 @@ All fields are at the top level. There is no `data` field.
 | `reference` | Malipopay's reference for the payment |
 | `customerReference` | Your own reference, when you sent one |
 | `status` | The payment's status |
-| `amount` | What was paid, sent or refunded. `0` when nothing was paid |
+| `amount` | What has been paid so far, or what was sent or refunded. `0` when nothing was paid |
 | `type` | The kind of payment, such as `CHARGE` (money in) or `PAYOUT` (money out). It is not the event |
 | `message` | One sentence you can show to a person |
 | `code` | The outcome as a number, the same for every network. `91051` means that the customer cancelled |
 | `channel`, `collections` | Money in only: how it was paid |
 
-Before you hand over goods, compare `amount` with what the order costs. A `PARTIAL` payment also sends `payment.confirmed`.
+### Is the order paid in full?
+
+`payment.confirmed` also comes when only part of the amount has arrived. So check two things before you hand over anything: `status` is `SUCCESSFUL` or `PAID`, and `amount` is at least what the order costs.
+
+```java
+import java.util.Map;
+
+public class Payments {
+
+    /** True when the whole order is paid. */
+    public static boolean paidInFull(Map<String, Object> event) {
+        Long total = Orders.total((String) event.get("customerReference")); // from your own records
+        boolean paid = "SUCCESSFUL".equals(event.get("status")) || "PAID".equals(event.get("status"));
+        return paid && total != null && ((Number) event.get("amount")).doubleValue() >= total;
+    }
+}
+```
+
+`Orders.total` is your own function: what the order costs in your own records. Do not take the price from the message. `amount` is everything that has come in through Malipopay so far, not only the last part. If you also took cash for the order, it is not in `amount`: look at that order yourself.
 
 ### If you used version 1.1.0 or older
 
