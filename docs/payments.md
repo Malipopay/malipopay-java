@@ -224,7 +224,7 @@ Map<String, Object> link = malipopay.payments().createLinkV2(params);
 
 ## Retry Failed Collections
 
-If a collection failed due to a transient issue, retry without creating a new payment:
+If a collection has failed, you can send the prompt again without creating a new payment. Check its status first: a payment that is still pending can still be paid, and another prompt could make the customer pay twice. A timeout on your side does not mean the payment failed.
 
 ```java
 try {

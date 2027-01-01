@@ -12,14 +12,14 @@ Requires **Java 11+**.
 <dependency>
     <groupId>tz.co.malipopay</groupId>
     <artifactId>malipopay-java</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 
 ### Gradle
 
 ```groovy
-implementation 'tz.co.malipopay:malipopay-java:1.1.0'
+implementation 'tz.co.malipopay:malipopay-java:1.2.0'
 ```
 
 ## Quick Start
@@ -50,13 +50,14 @@ import tz.co.malipopay.MalipopayConfig;
 
 MalipopayConfig config = new MalipopayConfig.Builder()
     .environment(MalipopayConfig.Environment.UAT)  // or PRODUCTION (default)
-    .timeout(60000)          // request timeout in ms (default: 30000)
-    .retries(5)              // retry count for 5xx/network errors (default: 3)
+    .timeout(90000)          // request timeout in ms (default: 30000)
     .webhookSecret("whsec_xxx")
     .build();
 
 Malipopay client = new Malipopay("your-api-key", config);
 ```
+
+Leave `retries` out. Reads (lists, searches, status checks) are then repeated up to 3 times by themselves after a 5xx or a timeout, and a payment is always sent once. If you set `retries`, it applies to payments too. See [Configuration](docs/configuration.md#automatic-retries).
 
 You can also override the base URL directly:
 
@@ -200,9 +201,9 @@ try {
 } catch (RateLimitException e) {
     // 429 - Too many requests
 } catch (ApiException e) {
-    // 5xx - Server error
+    // 5xx - Server error. A payment may exist: check its status first
 } catch (ConnectionException e) {
-    // Network error
+    // No answer. A payment may exist: check its status first
 } catch (MalipopayException e) {
     // Any other Malipopay error
     System.err.println("Status: " + e.getStatusCode());
