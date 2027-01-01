@@ -41,6 +41,6 @@ public class Transactions {
      * Search transactions.
      */
     public ApiResponse<Object> search(Map<String, Object> queryParams) {
-        return client.get("/api/v1/transactions/search", queryParams);
+        return client.get("/api/v1/transactions/search", Filters.paged(queryParams));
     }
 }

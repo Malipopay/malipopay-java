@@ -34,7 +34,7 @@ public class Customers {
      * List customers with query parameters.
      */
     public ApiResponse<Object> list(Map<String, Object> queryParams) {
-        return client.get("/api/v1/customer", queryParams);
+        return client.get("/api/v1/customer", Filters.paged(Filters.dated(queryParams)));
     }
 
     /**
@@ -48,7 +48,7 @@ public class Customers {
      * Search customers.
      */
     public ApiResponse<Object> search(Map<String, Object> queryParams) {
-        return client.get("/api/v1/customer/search", queryParams);
+        return client.get("/api/v1/customer/search", Filters.paged(Filters.dated(queryParams)));
     }
 
     /**

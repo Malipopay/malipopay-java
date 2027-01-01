@@ -34,7 +34,7 @@ try {
     params.put("tax", 18);   // VAT percentage
     params.put("notes", "Payment due within 30 days. Thank you for your business!");
 
-    Map<String, Object> invoice = malipopay.invoices().create(params);
+    Map<String, Object> invoice = (Map<String, Object>) malipopay.invoices().create(params).getData();
 
     System.out.println("Invoice created: " + invoice.get("invoiceNo"));
     System.out.println("Total: TZS " + invoice.get("total"));
@@ -64,60 +64,26 @@ The `tax` field is a percentage. Pass `18` for 18% VAT (Tanzania's standard rate
 ### By ID
 
 ```java
-Map<String, Object> invoice = malipopay.invoices().get("64a1b2c3d4e5f6a7b8c9d0e1");
-```
-
-### By Invoice Number
-
-```java
-Map<String, Object> invoice = malipopay.invoices().getByNumber("INV-2024-0042");
+Map<String, Object> invoice = (Map<String, Object>) malipopay.invoices().get("64a1b2c3d4e5f6a7b8c9d0e1").getData();
 ```
 
 ## Listing Invoices
 
 ```java
 // All invoices
-Map<String, Object> invoices = malipopay.invoices().list();
+Map<String, Object> invoices = (Map<String, Object>) malipopay.invoices().list().getData();
 
 // Paginated
 Map<String, Object> filters = new HashMap<>();
 filters.put("page", 1);
 filters.put("limit", 20);
 
-Map<String, Object> page = malipopay.invoices().list(filters);
+Map<String, Object> page = (Map<String, Object>) malipopay.invoices().list(filters).getData();
 
 List<Map<String, Object>> items = (List<Map<String, Object>>) page.get("items");
 for (Map<String, Object> inv : items) {
     System.out.println(inv.get("invoiceNo") + " - " + inv.get("customerName") + " - TZS " + inv.get("total"));
 }
-```
-
-## Updating an Invoice
-
-Update an invoice that hasn't been finalized yet:
-
-```java
-Map<String, Object> item1 = new HashMap<>();
-item1.put("description", "Web Development - Landing Page");
-item1.put("quantity", 1);
-item1.put("unitPrice", 500000);
-
-Map<String, Object> item2 = new HashMap<>();
-item2.put("description", "Hosting Setup (1 year)");
-item2.put("quantity", 1);
-item2.put("unitPrice", 150000);
-
-Map<String, Object> item3 = new HashMap<>();
-item3.put("description", "Domain Registration (.co.tz)");
-item3.put("quantity", 1);
-item3.put("unitPrice", 50000);
-
-Map<String, Object> updates = new HashMap<>();
-updates.put("dueDate", "2024-05-15");
-updates.put("notes", "Extended payment deadline per customer request.");
-updates.put("items", List.of(item1, item2, item3));
-
-malipopay.invoices().update("64a1b2c3d4e5f6a7b8c9d0e1", updates);
 ```
 
 ## Recording a Payment
@@ -160,15 +126,6 @@ malipopay.invoices().approveDraft(params);
 4. **Collect payment** or wait for the customer to pay via a payment link.
 5. **Record payment** once funds are received.
 
-## Getting the Next Invoice Number
-
-Preview the next auto-generated invoice number:
-
-```java
-Map<String, Object> next = malipopay.invoices().nextInvoiceNo();
-System.out.println("Next invoice will be: " + next.get("invoiceNo"));
-```
-
 ## Complete Example: Invoice-to-Payment Flow
 
 ```java
@@ -198,7 +155,7 @@ invoiceParams.put("dueDate", "2024-04-15");
 invoiceParams.put("items", List.of(consultingItem, travelItem));
 invoiceParams.put("tax", 18);
 
-Map<String, Object> invoice = malipopay.invoices().create(invoiceParams);
+Map<String, Object> invoice = (Map<String, Object>) malipopay.invoices().create(invoiceParams).getData();
 String invoiceId = (String) invoice.get("_id");
 System.out.println("Created invoice: " + invoice.get("invoiceNo"));
 
@@ -211,10 +168,10 @@ malipopay.invoices().approveDraft(approveParams);
 try {
     Map<String, Object> paymentParams = new HashMap<>();
     paymentParams.put("amount", invoice.get("total"));
-    paymentParams.put("phone", "255754987654");
+    paymentParams.put("phoneNumber", "255754987654");
     paymentParams.put("provider", "Vodacom");
 
-    Map<String, Object> payment = malipopay.payments().collect(paymentParams);
+    Map<String, Object> payment = (Map<String, Object>) malipopay.payments().collect(paymentParams).getData();
 
     // 4. Record the payment against the invoice
     Map<String, Object> recordParams = new HashMap<>();

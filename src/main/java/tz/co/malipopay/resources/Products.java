@@ -34,7 +34,7 @@ public class Products {
      * List products with query parameters.
      */
     public ApiResponse<Object> list(Map<String, Object> queryParams) {
-        return client.get("/api/v1/product", queryParams);
+        return client.get("/api/v1/product", Filters.paged(queryParams));
     }
 
     /**

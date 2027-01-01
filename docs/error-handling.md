@@ -7,7 +7,6 @@ The Malipopay Java SDK uses exceptions to signal errors. Every exception extends
 ```
 MalipopayException (extends RuntimeException)
   |-- AuthenticationException    (HTTP 401)
-  |-- PermissionException        (HTTP 403)
   |-- NotFoundException          (HTTP 404)
   |-- ValidationException        (HTTP 422)
   |-- RateLimitException         (HTTP 429)
@@ -30,10 +29,10 @@ Malipopay malipopay = new Malipopay("your-api-key");
 try {
     Map<String, Object> params = new HashMap<>();
     params.put("amount", 15000);
-    params.put("phone", "255712345678");
+    params.put("phoneNumber", "255712345678");
     params.put("provider", "Vodacom");
 
-    Map<String, Object> result = malipopay.payments().collect(params);
+    Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
 } catch (MalipopayException e) {
     System.err.println("Error: " + e.getMessage());
     System.err.println("HTTP status: " + e.getStatusCode());
@@ -63,18 +62,17 @@ try {
 - The API key was regenerated in the dashboard.
 - The `apiToken` header is missing or malformed.
 
-### PermissionException (403)
+### No Permission (403)
 
-Thrown when your API key is valid but lacks permission for the action.
+Your API key is valid but may not do this. There is no exception of its own: look at the status.
 
 ```java
-import tz.co.malipopay.exceptions.PermissionException;
-
 try {
     malipopay.payments().disburse(params);
-} catch (PermissionException e) {
-    System.err.println("Permission denied: " + e.getMessage());
-    // Contact Malipopay to enable disbursement
+} catch (MalipopayException e) {
+    if (e.getStatusCode() == 403) {
+        System.err.println("Permission denied: " + e.getMessage());
+    }
 }
 ```
 
@@ -102,19 +100,14 @@ import tz.co.malipopay.exceptions.ValidationException;
 try {
     Map<String, Object> params = new HashMap<>();
     params.put("amount", -500);
-    params.put("phone", "07123");
+    params.put("phoneNumber", "07123");
     params.put("provider", "InvalidNetwork");
 
     malipopay.payments().collect(params);
 } catch (ValidationException e) {
     System.err.println("Validation failed: " + e.getMessage());
 
-    Map<String, String> fields = e.getFields();
-    if (fields != null) {
-        fields.forEach((field, message) ->
-            System.err.println("  " + field + ": " + message)
-        );
-    }
+    System.err.println(e.getDetails()); // the full answer, with the fields that are wrong
 }
 ```
 
@@ -173,23 +166,18 @@ import tz.co.malipopay.exceptions.*;
 try {
     Map<String, Object> params = new HashMap<>();
     params.put("amount", 30000);
-    params.put("phone", "255712345678");
+    params.put("phoneNumber", "255712345678");
     params.put("provider", "Vodacom");
 
-    Map<String, Object> result = malipopay.payments().collect(params);
+    Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
     System.out.println("Payment initiated: " + result.get("reference"));
 
 } catch (ValidationException e) {
     System.err.println("Invalid input: " + e.getMessage());
-    if (e.getFields() != null) {
-        e.getFields().forEach((f, m) -> System.err.println("  - " + f + ": " + m));
-    }
+    System.err.println(e.getDetails());
 
 } catch (AuthenticationException e) {
     System.err.println("Authentication failed. Check your API key.");
-
-} catch (PermissionException e) {
-    System.err.println("Permission denied: " + e.getMessage());
 
 } catch (NotFoundException e) {
     System.err.println("Not found: " + e.getMessage());
@@ -210,7 +198,7 @@ try {
 
 ## When a Payment Call Gets No Clear Answer
 
-A `ConnectionException` (timeout or lost connection) or an `ApiException` (5xx) does not mean the payment failed. Malipopay may have created it and sent the prompt. Sending it again can make a second payment, so look first:
+A `ConnectionException` (timeout or lost connection) or an `ApiException` (5xx, such as a `504`) means "not known". It does not mean that the payment failed: Malipopay may have created it and sent the prompt. Read the payment by its reference, and never send it again:
 
 ```java
 // Your own reference, saved before you call. It is how you find the payment again.
@@ -219,16 +207,16 @@ String reference = "ORDER-5678";
 Map<String, Object> params = new HashMap<>();
 params.put("reference", reference);
 params.put("amount", 25000);
-params.put("phone", "255712345678");
+params.put("phoneNumber", "255712345678");
 params.put("provider", "Vodacom");
 
 try {
     malipopay.payments().collect(params);
 } catch (ConnectionException | ApiException e) {
-    // No clear answer. Look before sending again.
+    // No clear answer. Look it up.
     ApiResponse<Object> found = malipopay.payments().search(Map.of("customerReference", reference));
     // A payment is there (docs in found.getData() is not empty): follow its status. Do not collect again.
-    // Nothing is there: wait a minute, look once more, then send it again.
+    // Nothing is there yet: look again in a few minutes. Do not send it again.
 }
 ```
 
@@ -236,6 +224,8 @@ Two things make this work:
 
 - **Send your own `reference` with every payment**, unique for each order, and save it before the call. Malipopay stores it as `customerReference`. It is a label for finding the payment; it does not stop a second one.
 - **Check the status before you act.** A payment that is still pending can be paid at any moment.
+
+If nothing has appeared after 10 minutes, let a person check the payments in your dashboard before anyone starts a new one.
 
 For a payout, look at its status before you approve or send it again.
 

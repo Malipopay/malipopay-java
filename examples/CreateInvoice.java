@@ -17,9 +17,10 @@ public class CreateInvoice {
         try {
             // Create a customer first
             Map<String, Object> customerParams = new HashMap<>();
-            customerParams.put("name", "John Doe");
+            customerParams.put("firstname", "John");
+            customerParams.put("lastname", "Doe");
             customerParams.put("email", "john@example.com");
-            customerParams.put("phone", "255712345678");
+            customerParams.put("phoneNumber", "255712345678");
 
             ApiResponse<Object> customerResponse = client.customers().create(customerParams);
             System.out.println("Customer created: " + customerResponse.getData());

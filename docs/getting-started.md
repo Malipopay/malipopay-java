@@ -59,10 +59,10 @@ public class QuickStart {
 
         Map<String, Object> params = new HashMap<>();
         params.put("amount", 5000);
-        params.put("phone", "255712345678");
+        params.put("phoneNumber", "255712345678");
         params.put("provider", "Vodacom");  // M-Pesa
 
-        Map<String, Object> result = malipopay.payments().collect(params);
+        Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
 
         System.out.println("Payment reference: " + result.get("reference"));
     }
@@ -81,7 +81,7 @@ import tz.co.malipopay.MalipopayConfig;
 
 MalipopayConfig config = new MalipopayConfig.Builder()
         .environment(MalipopayConfig.Environment.UAT)  // Use UAT for testing
-        .timeout(90_000)                               // milliseconds (default: 30000)
+        .timeout(90_000)                               // milliseconds, for every call
         .build();
 
 Malipopay malipopay = new Malipopay("your-api-key", config);
@@ -173,10 +173,10 @@ public class PaymentService {
     public String collectPayment(int amount, String phone, String provider) {
         Map<String, Object> params = new HashMap<>();
         params.put("amount", amount);
-        params.put("phone", phone);
+        params.put("phoneNumber", phone);
         params.put("provider", provider);
 
-        Map<String, Object> result = malipopay.payments().collect(params);
+        Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
         return (String) result.get("reference");
     }
 }

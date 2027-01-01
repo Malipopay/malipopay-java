@@ -51,9 +51,12 @@ public class Webhooks {
     /**
      * Verify the webhook and parse the payload into a map.
      *
+     * <p>The name is in {@code event}, and every field is at the top level. An event
+     * this version does not know is returned too. Numbers arrive as {@code Double}.
+     *
      * @param payload   the raw request body string
      * @param signature the signature from the webhook header
-     * @return parsed event data as a Map
+     * @return the event
      * @throws MalipopayException if verification fails
      */
     @SuppressWarnings("unchecked")

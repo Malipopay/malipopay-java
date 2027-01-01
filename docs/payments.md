@@ -32,10 +32,10 @@ Malipopay malipopay = new Malipopay("your-api-key");
 try {
     Map<String, Object> params = new HashMap<>();
     params.put("amount", 15000);
-    params.put("phone", "255754123456");
+    params.put("phoneNumber", "255754123456");
     params.put("provider", "Vodacom");
 
-    Map<String, Object> result = malipopay.payments().collect(params);
+    Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
 
     System.out.println("Reference: " + result.get("reference"));
     System.out.println("Status: " + result.get("status"));
@@ -51,7 +51,7 @@ Attach additional data for your own record-keeping:
 ```java
 Map<String, Object> params = new HashMap<>();
 params.put("amount", 50000);
-params.put("phone", "255678901234");
+params.put("phoneNumber", "255678901234");
 params.put("provider", "Airtel");
 params.put("description", "Monthly subscription - Premium Plan");
 params.put("reference", "SUB-2024-00123");
@@ -61,7 +61,7 @@ metadata.put("customer_id", "cust_abc123");
 metadata.put("plan", "premium");
 params.put("metadata", metadata);
 
-Map<String, Object> result = malipopay.payments().collect(params);
+Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
 ```
 
 ### Collection for Each Provider
@@ -71,7 +71,7 @@ Map<String, Object> result = malipopay.payments().collect(params);
 ```java
 Map<String, Object> params = new HashMap<>();
 params.put("amount", 25000);
-params.put("phone", "255712345678");
+params.put("phoneNumber", "255712345678");
 params.put("provider", "Vodacom");
 
 malipopay.payments().collect(params);
@@ -82,7 +82,7 @@ malipopay.payments().collect(params);
 ```java
 Map<String, Object> params = new HashMap<>();
 params.put("amount", 10000);
-params.put("phone", "255784567890");
+params.put("phoneNumber", "255784567890");
 params.put("provider", "Airtel");
 
 malipopay.payments().collect(params);
@@ -93,7 +93,7 @@ malipopay.payments().collect(params);
 ```java
 Map<String, Object> params = new HashMap<>();
 params.put("amount", 7500);
-params.put("phone", "255654321098");
+params.put("phoneNumber", "255654321098");
 params.put("provider", "Tigo");
 
 malipopay.payments().collect(params);
@@ -104,7 +104,7 @@ malipopay.payments().collect(params);
 ```java
 Map<String, Object> params = new HashMap<>();
 params.put("amount", 3000);
-params.put("phone", "255624567890");
+params.put("phoneNumber", "255624567890");
 params.put("provider", "Halotel");
 
 malipopay.payments().collect(params);
@@ -115,7 +115,7 @@ malipopay.payments().collect(params);
 ```java
 Map<String, Object> params = new HashMap<>();
 params.put("amount", 20000);
-params.put("phone", "255412345678");
+params.put("phoneNumber", "255412345678");
 params.put("provider", "TTCL");
 
 malipopay.payments().collect(params);
@@ -131,11 +131,11 @@ Disbursement sends money from your Malipopay account to a mobile money wallet or
 try {
     Map<String, Object> params = new HashMap<>();
     params.put("amount", 100000);
-    params.put("phone", "255712345678");
+    params.put("phoneNumber", "255712345678");
     params.put("provider", "Vodacom");
     params.put("description", "Salary payment - March 2024");
 
-    Map<String, Object> result = malipopay.payments().disburse(params);
+    Map<String, Object> result = (Map<String, Object>) malipopay.payments().disburse(params).getData();
 
     System.out.println("Disbursement reference: " + result.get("reference"));
 } catch (MalipopayException e) {
@@ -154,7 +154,7 @@ params.put("accountNumber", "0150123456789");
 params.put("bankCode", "CRDB");
 params.put("description", "Vendor payment - Invoice #4521");
 
-Map<String, Object> result = malipopay.payments().disburse(params);
+Map<String, Object> result = (Map<String, Object>) malipopay.payments().disburse(params).getData();
 ```
 
 ## Payment Verification
@@ -166,7 +166,7 @@ After initiating a collection, always verify the final status rather than assumi
 String reference = (String) result.get("reference");
 
 // Later, verify the payment
-Map<String, Object> status = malipopay.payments().verify(reference);
+Map<String, Object> status = (Map<String, Object>) malipopay.payments().verify(reference).getData();
 
 String paymentStatus = (String) status.get("status");
 
@@ -208,7 +208,7 @@ Treat a status you do not know as still open, and do not collect again because o
 Retrieve the full payment record:
 
 ```java
-Map<String, Object> payment = malipopay.payments().get("PAY-2024-00123");
+Map<String, Object> payment = (Map<String, Object>) malipopay.payments().get("PAY-2024-00123").getData();
 ```
 
 ## Payment Links
@@ -222,23 +222,9 @@ params.put("description", "Annual gym membership");
 params.put("customerName", "Juma Hamisi");
 params.put("customerPhone", "255712345678");
 
-Map<String, Object> link = malipopay.payments().createLink(params);
+Map<String, Object> link = (Map<String, Object>) malipopay.payments().createLink(params).getData();
 
 System.out.println("Send to customer: " + link.get("paymentUrl"));
-```
-
-### Payment Link V2
-
-The V2 endpoint offers additional customization:
-
-```java
-Map<String, Object> params = new HashMap<>();
-params.put("amount", 150000);
-params.put("description", "Conference ticket - DevFest Dar 2024");
-params.put("customerName", "Amina Juma");
-params.put("expiresIn", 3600);  // Link expires in 1 hour
-
-Map<String, Object> link = malipopay.payments().createLinkV2(params);
 ```
 
 ## Retry Failed Collections
@@ -247,12 +233,14 @@ If a collection has failed, you can send the prompt again without creating a new
 
 ```java
 try {
-    Map<String, Object> result = malipopay.payments().retry("PAY-2024-00456");
+    Map<String, Object> result = (Map<String, Object>) malipopay.payments().retry("PAY-2024-00456").getData();
     System.out.println("Retry initiated: " + result.get("status"));
 } catch (MalipopayException e) {
     System.err.println("Retry failed: " + e.getMessage());
 }
 ```
+
+> **One case to know about.** If the connection closes before any answer arrives, Java's own HTTP client sends this call once more by itself. It does so for every GET, and `retry()` is a GET. The customer can then get two prompts for the same payment. Collections and payouts are not affected.
 
 > **When to retry vs. create new:** Use `retry()` when the original payment is in the `FAILED` status. If the payment was `CANCELLED` by the customer, create a new collection so they get a fresh USSD prompt.
 
@@ -261,7 +249,7 @@ try {
 ### List All Payments
 
 ```java
-Map<String, Object> payments = malipopay.payments().list();
+Map<String, Object> payments = (Map<String, Object>) malipopay.payments().list().getData();
 
 List<Map<String, Object>> items = (List<Map<String, Object>>) payments.get("docs");
 for (Map<String, Object> payment : items) {
@@ -276,25 +264,26 @@ Map<String, Object> filters = new HashMap<>();
 filters.put("page", 1);
 filters.put("limit", 25);
 filters.put("status", "SUCCESSFUL");
-filters.put("provider", "Vodacom");
+filters.put("dateFrom", "2024-01-01");
+filters.put("dateTo", "2024-01-31");
 
-Map<String, Object> payments = malipopay.payments().list(filters);
+Map<String, Object> payments = (Map<String, Object>) malipopay.payments().list(filters).getData();
 ```
 
 ### Search Payments
 
 ```java
 Map<String, Object> query = new HashMap<>();
-query.put("query", "255712345678");
+query.put("phone", "255712345678");
 
-Map<String, Object> results = malipopay.payments().search(query);
+Map<String, Object> results = (Map<String, Object>) malipopay.payments().search(query).getData();
 
 // Search by date range
 Map<String, Object> dateQuery = new HashMap<>();
-dateQuery.put("startDate", "2024-01-01");
-dateQuery.put("endDate", "2024-01-31");
+dateQuery.put("dateFrom", "2024-01-01");
+dateQuery.put("dateTo", "2024-01-31");
 
-Map<String, Object> dateResults = malipopay.payments().search(dateQuery);
+Map<String, Object> dateResults = (Map<String, Object>) malipopay.payments().search(dateQuery).getData();
 ```
 
 ## Typical Collection Flow
@@ -315,11 +304,11 @@ String reference;
 try {
     Map<String, Object> params = new HashMap<>();
     params.put("amount", 30000);
-    params.put("phone", "255712345678");
+    params.put("phoneNumber", "255712345678");
     params.put("provider", "Vodacom");
     params.put("description", "Order #1234");
 
-    Map<String, Object> result = malipopay.payments().collect(params);
+    Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
     reference = (String) result.get("reference");
     // Store reference in your database
 
@@ -334,7 +323,7 @@ try {
 // 2. Set up a webhook (see webhooks.md) OR poll for the status:
 
 // 3. Verify the payment
-Map<String, Object> status = malipopay.payments().verify(reference);
+Map<String, Object> status = (Map<String, Object>) malipopay.payments().verify(reference).getData();
 
 if (List.of("SUCCESSFUL", "PAID").contains(status.get("status"))) {
     // Mark order as paid, send receipt, etc.

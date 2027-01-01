@@ -35,7 +35,7 @@ Malipopay client = new Malipopay("your-api-key");
 // Collect mobile money
 ApiResponse<Object> response = client.payments().collect(Map.of(
     "amount", 5000,
-    "phone", "255712345678",
+    "phoneNumber", "255712345678",
     "provider", "Vodacom",
     "reference", "ORDER-001"
 ));
@@ -50,7 +50,7 @@ import tz.co.malipopay.MalipopayConfig;
 
 MalipopayConfig config = new MalipopayConfig.Builder()
     .environment(MalipopayConfig.Environment.UAT)  // or PRODUCTION (default)
-    .timeout(90000)          // request timeout in ms (default: 30000)
+    .timeout(90000)          // ms, for every call (default: 30000 for a read, 65000 for a payment)
     .webhookSecret("whsec_xxx")
     .build();
 
@@ -172,16 +172,25 @@ client.references().institutions();
 Verify and parse incoming webhook events:
 
 ```java
+import tz.co.malipopay.exceptions.MalipopayException;
 import tz.co.malipopay.webhooks.Webhooks;
 
-// Via the client (uses config webhookSecret)
-boolean valid = client.webhooks().verify(rawBody, signatureHeader);
-Map<String, Object> event = client.webhooks().constructEvent(rawBody, signatureHeader);
+import java.util.Map;
 
-// Or standalone
-Webhooks webhooks = new Webhooks("whsec_your_secret");
-Map<String, Object> event = webhooks.constructEvent(rawBody, signatureHeader);
+Webhooks webhooks = new Webhooks("whsec_your_webhook_secret"); // or client.webhooks()
+
+// The header is sha256=<signature>. Take the first part off.
+String signature = signatureHeader.replaceFirst("^sha256=", "");
+
+try {
+    Map<String, Object> event = webhooks.constructEvent(rawBody, signature);
+    System.out.println(event.get("event") + " for " + event.get("reference"));
+} catch (MalipopayException e) {
+    return 401; // The signature is wrong: refuse the request
+}
 ```
+
+The event names, the fields and a full example are in the [webhook guide](docs/webhooks.md).
 
 ## Error Handling
 

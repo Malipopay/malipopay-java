@@ -34,7 +34,7 @@ public class Invoices {
      * List invoices with query parameters.
      */
     public ApiResponse<Object> list(Map<String, Object> queryParams) {
-        return client.get("/api/v1/invoice", queryParams);
+        return client.get("/api/v1/invoice", Filters.paged(queryParams));
     }
 
     /**

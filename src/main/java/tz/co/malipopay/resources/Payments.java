@@ -69,14 +69,14 @@ public class Payments {
      * List payments with query parameters.
      */
     public ApiResponse<Object> list(Map<String, Object> queryParams) {
-        return client.get("/api/v1/payment", queryParams);
+        return client.get("/api/v1/payment", Filters.paged(Filters.dated(queryParams)));
     }
 
     /**
      * Search payments.
      */
     public ApiResponse<Object> search(Map<String, Object> queryParams) {
-        return client.get("/api/v1/payment/search", queryParams);
+        return client.get("/api/v1/payment/search", Filters.paged(Filters.dated(queryParams)));
     }
 
     /**

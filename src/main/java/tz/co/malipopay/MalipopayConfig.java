@@ -23,7 +23,14 @@ public class MalipopayConfig {
 
     private final Environment environment;
     private final String baseUrl;
-    private final int timeout;
+    private static final int READ_TIMEOUT = 30_000;
+    /**
+     * The server gives up after 60 seconds and says so with a 504. Waiting a little
+     * longer gets that answer, instead of both sides giving up at once.
+     */
+    private static final int SEND_TIMEOUT = 65_000;
+
+    private final Integer timeout;
     private final int retries;
     private final String webhookSecret;
 
@@ -43,8 +50,19 @@ public class MalipopayConfig {
         return baseUrl;
     }
 
+    /**
+     * How long a read waits for an answer, in milliseconds. Unless you set your own
+     * timeout, a call that is sent once waits longer: 65000.
+     */
     public int getTimeout() {
-        return timeout;
+        return timeoutFor(true);
+    }
+
+    int timeoutFor(boolean read) {
+        if (timeout != null) {
+            return timeout;
+        }
+        return read ? READ_TIMEOUT : SEND_TIMEOUT;
     }
 
     /**
@@ -68,7 +86,7 @@ public class MalipopayConfig {
     public static class Builder {
         private Environment environment = Environment.PRODUCTION;
         private String baseUrl = null;
-        private int timeout = 30000;
+        private Integer timeout = null;
         private int retries = 3;
         private String webhookSecret = null;
 
@@ -82,7 +100,12 @@ public class MalipopayConfig {
             return this;
         }
 
-        /** @param timeout in milliseconds, for example 90000 for 90 seconds (default: 30000) */
+        /**
+         * How long to wait for an answer, for every call.
+         *
+         * @param timeout in milliseconds, for example 90000 for 90 seconds (default:
+         *                30000 for a read, 65000 for everything that is sent once)
+         */
         public Builder timeout(int timeout) {
             this.timeout = timeout;
             return this;

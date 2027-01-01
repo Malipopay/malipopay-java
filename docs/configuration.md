@@ -24,7 +24,7 @@ import tz.co.malipopay.MalipopayConfig;
 
 MalipopayConfig config = new MalipopayConfig.Builder()
         .environment(MalipopayConfig.Environment.UAT)
-        .timeout(30_000)  // milliseconds
+        .timeout(90_000)  // milliseconds
         .webhookSecret("whsec_your_webhook_secret")
         .build();
 
@@ -37,7 +37,7 @@ Malipopay malipopay = new Malipopay("your-api-key", config);
 |--------|------|---------|-------------|
 | `environment` | `MalipopayConfig.Environment` | `PRODUCTION` | Which environment to connect to: `PRODUCTION` or `UAT`. |
 | `baseUrl` | `String` | `null` | Override the base URL entirely. Takes precedence over `environment`. |
-| `timeout` | `int` | `30000` | HTTP request timeout in **milliseconds**. |
+| `timeout` | `int` | `30000` for reads, `65000` for the rest | How long to wait for an answer, in **milliseconds**. See [Timeout](#timeout-configuration). |
 | `retries` | `int` | `3` | How often a read is repeated. Payments are always sent once. See [Automatic Retries](#automatic-retries). |
 | `webhookSecret` | `String` | `null` | Your webhook signing secret, used by the `Webhooks` class. |
 
@@ -157,7 +157,12 @@ When `baseUrl` is set, the `environment` option is ignored.
 
 ## Timeout Configuration
 
-The timeout is in **milliseconds**, and the default is 30000 (30 seconds). `.timeout(30)` would wait 30 milliseconds, and almost every call would fail. Mobile money transactions involve USSD prompts, so avoid setting this too low:
+How long to wait for an answer, in **milliseconds**. `.timeout(30)` would wait 30 milliseconds, and almost every call would fail. After that time, the SDK throws a `ConnectionException`. Leave it out, and the SDK waits:
+
+- **30 seconds for a read**, such as `list`, `get`, `search` and `verify`.
+- **65 seconds for everything that is sent once**: a payment, a payout, a link, an invoice, an SMS. Our server itself gives up after 60 seconds and says so with a `504`. At 65 you still get that answer.
+
+A value you set applies to every call. Do not go under 65 seconds on the client you use for payments:
 
 ```java
 MalipopayConfig config = new MalipopayConfig.Builder()
@@ -165,12 +170,7 @@ MalipopayConfig config = new MalipopayConfig.Builder()
         .build();
 ```
 
-If a request exceeds the timeout, the SDK throws a `ConnectionException`. A timeout does not cancel the payment: see [Error Handling](error-handling.md#when-a-payment-call-gets-no-clear-answer).
-
-**Recommended values:**
-- Normal API calls (list, search, verify): 15000 to 30000.
-- Payments: 60000 to 90000.
-- Behind a corporate proxy or firewall: 60000.
+**A timeout or a `504` on a payment means "not known".** It does not cancel the payment, and the customer may still get the prompt and pay. Read the payment by its reference, and never send it again: see [Error Handling](error-handling.md#when-a-payment-call-gets-no-clear-answer).
 
 ## Automatic Retries
 
@@ -194,7 +194,7 @@ Malipopay client = new Malipopay("your-api-key", config);
 
 Before version 1.2.0 the default of 3 applied to payments too. On an older version, set `.retries(0)` on the client you use for payments.
 
-> **Note:** Java's own HTTP client sends a GET once more when the connection closes before any answer. This does not touch payments, which are POSTs. It does touch `payments().retry`, which is a GET.
+> **Note:** Java's own HTTP client sends a GET once more when the connection closes before any answer. This does not touch payments, which are POSTs. It does touch `payments().retry`, which is a GET: the customer can then get two prompts for the same payment.
 
 ## Full Configuration Example
 

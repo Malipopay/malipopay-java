@@ -7,6 +7,18 @@
 - **A payment is now sent once.** Before, when Malipopay answered with an error or too late, the SDK sent the same payment up to three more times by itself. Each time could make another payment and put another prompt on the customer's phone. Now every call that creates, sends or changes something is sent once. Lists, searches and status checks are still repeated.
 - `retries` no longer applies to payments; nothing to remove from your code. It sets how often a read is repeated, and nothing else. Our old examples showed it on clients that take payments, where every repeat could be a second payment.
 - When a payment call gets no answer, the error now says that the payment may exist and that you should check its status by reference before trying again. It is still a `ConnectionException`.
+- **A payment waits 65 seconds for an answer, and a read 30.** Our server gives up after 60 seconds, so 30 was too short to hear what happened to a payment. A timeout you set yourself still applies to every call.
+
+### Fixed
+
+- **Webhooks: the event's name is in `event`, and every field is at the top level.** The guide described a message that Malipopay never sent, with the details in `data` and names such as `payment.completed`. Code written from that guide never saw a payment. Read `event.get("event")`, `event.get("reference")`, `event.get("amount")` and `event.get("status")`. The names are `payment.confirmed`, `payment.failed`, `payment.refunded`, `payout.approved`, `payout.confirmed`, `payout.failed` and a few more in the [guide](docs/webhooks.md#event-types). An event this version does not know is handed to you too. The signature check has not changed: it takes the signature without `sha256=` in front, and the examples now take that part off. Before, they refused every real message.
+- **The SMS calls work.** They went to an address the server does not have, so every one of them failed.
+- **Date filters work.** The server ignored the names we sent, so a list for one month held every month, and totals made from it were wrong. The SDK now sends `dateFrom` and `dateTo`. You can still write `from` and `to`, or the `startDate` and `endDate` of our old guide.
+- **`page` works.** The server starts a list at a row number and does not look at `page`, so page 2 was page 1 again. The SDK now works out the row.
+
+### Known
+
+- If the connection closes before any answer arrives, Java's own HTTP client sends a GET once more. `payments().retry` is a GET, so the customer can then get two prompts for the same payment. Collections and payouts are not affected.
 
 ### Guides
 
@@ -14,6 +26,8 @@
 - **The timeout is in milliseconds.** The guides said seconds. With `.timeout(30)` the SDK waits 30 milliseconds, so check your own setting.
 - The configuration examples now use `new MalipopayConfig.Builder()`, which exists. They used `MalipopayConfig.builder()`, which does not.
 - The advice to send a payment again after an error, and the example that collected in a loop, are gone. They are replaced by how to look a payment up first.
+- The payer's number is `phoneNumber`. The guides said `phone`, which the server does not read. The SMS examples now use the fields the server reads too: `sender`, `phoneNumber`, `message` and `date`.
+- The examples compile. They treated the answer as a map, but it is an `ApiResponse`: the map is in `getData()`. Classes and calls that the SDK does not have are gone.
 
 ## 1.1.0
 

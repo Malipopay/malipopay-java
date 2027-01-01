@@ -23,7 +23,7 @@ public class CollectMobileMoney {
         // Build collection parameters
         Map<String, Object> params = new HashMap<>();
         params.put("amount", 5000);
-        params.put("phone", "255712345678");
+        params.put("phoneNumber", "255712345678");
         params.put("provider", "Vodacom");
         params.put("reference", "ORDER-001");
         params.put("description", "Payment for order #001");

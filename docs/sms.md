@@ -17,124 +17,52 @@ Malipopay malipopay = new Malipopay("your-api-key");
 
 try {
     Map<String, Object> params = new HashMap<>();
-    params.put("to", "255712345678");
+    params.put("sender", "MYSHOP");
+    params.put("phoneNumber", "255712345678");
     params.put("message", "Your payment of TZS 25,000 has been received. Reference: PAY-2024-00123. Thank you!");
 
-    Map<String, Object> result = malipopay.sms().send(params);
-
-    System.out.println("Message ID: " + result.get("messageId"));
-    System.out.println("Status: " + result.get("status"));
+    malipopay.sms().send(params);
+    System.out.println("SMS sent");
 } catch (MalipopayException e) {
     System.err.println("SMS failed: " + e.getMessage());
 }
 ```
 
-### With a Custom Sender ID
+The fields:
 
-```java
-Map<String, Object> params = new HashMap<>();
-params.put("to", "255754123456");
-params.put("message", "Your order #4521 has been shipped. Track it at https://yourshop.co.tz/track/4521");
-params.put("senderId", "YOURSHOP");
-
-Map<String, Object> result = malipopay.sms().send(params);
-```
+| Field | Meaning |
+|-------|---------|
+| `sender` | Your registered sender ID |
+| `phoneNumber` | The number, as `255xxxxxxxxx` |
+| `message` | The text |
 
 ## Bulk SMS
 
-Send the same message to multiple recipients at once:
+Send the same message to several people in one call. `phoneNumber` is a list here, and the message can have up to 255 characters:
 
 ```java
-import java.util.List;
-
-try {
-    Map<String, Object> params = new HashMap<>();
-    params.put("to", List.of(
-        "255712345678",
-        "255754987654",
-        "255678901234",
-        "255624567890"
-    ));
-    params.put("message", "Reminder: Your subscription renews tomorrow. Make sure your M-Pesa has sufficient balance.");
-    params.put("senderId", "MYSERVICE");
-
-    Map<String, Object> result = malipopay.sms().sendBulk(params);
-
-    System.out.println("Batch ID: " + result.get("batchId"));
-    System.out.println("Total recipients: " + result.get("totalRecipients"));
-    System.out.println("Accepted: " + result.get("accepted"));
-    System.out.println("Rejected: " + result.get("rejected"));
-} catch (MalipopayException e) {
-    System.err.println("Bulk SMS failed: " + e.getMessage());
-}
-```
-
-### Bulk with Personalized Messages
-
-Send different messages to each recipient:
-
-```java
-Map<String, Object> msg1 = new HashMap<>();
-msg1.put("to", "255712345678");
-msg1.put("message", "Hello Juma, your invoice INV-0042 for TZS 500,000 is due on April 30.");
-
-Map<String, Object> msg2 = new HashMap<>();
-msg2.put("to", "255754987654");
-msg2.put("message", "Hello Amina, your invoice INV-0043 for TZS 250,000 is due on April 30.");
-
-Map<String, Object> msg3 = new HashMap<>();
-msg3.put("to", "255678901234");
-msg3.put("message", "Hello Baraka, your invoice INV-0044 for TZS 175,000 is due on April 30.");
-
 Map<String, Object> params = new HashMap<>();
-params.put("messages", List.of(msg1, msg2, msg3));
-params.put("senderId", "MYSERVICE");
+params.put("sender", "MYSERVICE");
+params.put("phoneNumber", List.of("255712345678", "255754987654", "255678901234"));
+params.put("message", "Reminder: Your subscription renews tomorrow. Make sure your M-Pesa has sufficient balance.");
 
-Map<String, Object> result = malipopay.sms().sendBulk(params);
+malipopay.sms().sendBulk(params);
 ```
+
+To send each person their own text, call `send()` once for each of them.
 
 ## Scheduled SMS
 
-Send a message at a specific future date and time:
+Send a message later. `phoneNumber` is a list here too, and `date` is the time in ISO 8601 format:
 
 ```java
 Map<String, Object> params = new HashMap<>();
-params.put("to", "255712345678");
-params.put("message", "Good morning! Your appointment at Muhimbili Clinic is today at 10:00 AM. Reply YES to confirm.");
-params.put("senderId", "CLINIC");
-params.put("scheduledAt", "2024-04-15T07:00:00+03:00");  // EAT timezone
+params.put("sender", "CLINIC");
+params.put("phoneNumber", List.of("255712345678"));
+params.put("message", "Good morning! Your appointment at Muhimbili Clinic is today at 10:00 AM.");
+params.put("date", "2027-04-15T07:00:00+03:00");
 
-Map<String, Object> result = malipopay.sms().schedule(params);
-
-System.out.println("Scheduled message ID: " + result.get("messageId"));
-System.out.println("Scheduled for: " + result.get("scheduledAt"));
-```
-
-### Scheduling Bulk SMS
-
-Combine scheduling with bulk sending for campaigns:
-
-```java
-Map<String, Object> params = new HashMap<>();
-params.put("to", List.of(
-    "255712345678",
-    "255754987654",
-    "255678901234"
-));
-params.put("message", "Flash sale! 30% off all items this weekend at Kariakoo Market. Shop now at https://yourshop.co.tz");
-params.put("senderId", "YOURSHOP");
-params.put("scheduledAt", "2024-04-19T09:00:00+03:00");
-
-Map<String, Object> result = malipopay.sms().scheduleBulk(params);
-```
-
-## Checking SMS Status
-
-```java
-Map<String, Object> status = malipopay.sms().getStatus(messageId);
-
-System.out.println("Status: " + status.get("status"));         // DELIVERED, SENT, FAILED, PENDING
-System.out.println("Delivered at: " + status.getOrDefault("deliveredAt", "N/A"));
+malipopay.sms().schedule(params);
 ```
 
 ## Sender ID Guidelines
@@ -144,7 +72,6 @@ A sender ID is the name that appears as the "from" field on the recipient's phon
 - **Maximum 11 characters** -- alphanumeric, no spaces or special characters.
 - **Must be registered** -- contact Malipopay support to register your sender ID.
 - **Approval takes 1-3 business days** -- plan ahead.
-- **Default sender ID** -- if you don't specify one, Malipopay uses a shared default.
 
 Good sender IDs: `MYSHOP`, `CLINICTZ`, `BARAKA`, `PAYALERT`
 
@@ -152,35 +79,22 @@ Bad sender IDs: `My Shop` (spaces), `A_VERY_LONG_NAME` (too long), `$CASH$` (spe
 
 ## Complete Example: Payment Receipt via SMS
 
+A receipt goes out when the money has arrived, not when you ask for it. Send it from your [webhook handler](webhooks.md), when `payment.confirmed` arrives:
+
 ```java
-import tz.co.malipopay.Malipopay;
-import tz.co.malipopay.exceptions.MalipopayException;
+static void sendReceipt(Malipopay malipopay, Map<String, Object> event) {
+    Map<?, ?> customer = (Map<?, ?>) event.get("customer");
+    if (customer == null || customer.get("phoneNumber") == null) {
+        return;
+    }
+    long amount = ((Number) event.get("amount")).longValue();
 
-import java.util.HashMap;
-import java.util.Map;
+    Map<String, Object> params = new HashMap<>();
+    params.put("sender", "MYSHOP");
+    params.put("phoneNumber", customer.get("phoneNumber"));
+    params.put("message", "Payment confirmed! TZS " + amount + " received. Ref: " + event.get("reference"));
 
-Malipopay malipopay = new Malipopay("your-api-key");
-
-// 1. Collect payment
-try {
-    Map<String, Object> paymentParams = new HashMap<>();
-    paymentParams.put("amount", 45000);
-    paymentParams.put("phone", "255712345678");
-    paymentParams.put("provider", "Vodacom");
-
-    Map<String, Object> payment = malipopay.payments().collect(paymentParams);
-    String reference = (String) payment.get("reference");
-
-    // 2. After payment confirmation (e.g., in a webhook handler), send receipt
-    Map<String, Object> smsParams = new HashMap<>();
-    smsParams.put("to", "255712345678");
-    smsParams.put("message", "Payment confirmed! TZS 45,000 received. Ref: " + reference + ". Thank you for shopping with us.");
-    smsParams.put("senderId", "MYSHOP");
-
-    malipopay.sms().send(smsParams);
-
-} catch (MalipopayException e) {
-    System.err.println("Error: " + e.getMessage());
+    malipopay.sms().send(params);
 }
 ```
 

@@ -23,7 +23,6 @@ public class HttpClient {
 
     private final String apiKey;
     private final String baseUrl;
-    private final int timeout;
     private final MalipopayConfig config;
     private final java.net.http.HttpClient client;
     private final Gson gson;
@@ -31,11 +30,10 @@ public class HttpClient {
     public HttpClient(String apiKey, MalipopayConfig config) {
         this.apiKey = apiKey;
         this.baseUrl = config.getBaseUrl();
-        this.timeout = config.getTimeout();
         this.config = config;
         this.gson = new Gson();
         this.client = java.net.http.HttpClient.newBuilder()
-                .connectTimeout(Duration.ofMillis(timeout))
+                .connectTimeout(Duration.ofMillis(config.getTimeout()))
                 .build();
     }
 
@@ -47,7 +45,7 @@ public class HttpClient {
 
     public ApiResponse<Object> get(String path, Map<String, Object> queryParams) {
         String url = buildUrl(path, queryParams);
-        HttpRequest request = newRequestBuilder(url)
+        HttpRequest request = newRequestBuilder(url, isRead("GET", URI.create(url)))
                 .GET()
                 .build();
         return executeWithRetry(request);
@@ -56,7 +54,7 @@ public class HttpClient {
     public ApiResponse<Object> post(String path, Map<String, Object> body) {
         String url = buildUrl(path, null);
         String json = body != null ? gson.toJson(body) : "{}";
-        HttpRequest request = newRequestBuilder(url)
+        HttpRequest request = newRequestBuilder(url, false)
                 .POST(HttpRequest.BodyPublishers.ofString(json))
                 .header("Content-Type", "application/json")
                 .build();
@@ -65,10 +63,10 @@ public class HttpClient {
 
     // ---- Internals ----
 
-    private HttpRequest.Builder newRequestBuilder(String url) {
+    private HttpRequest.Builder newRequestBuilder(String url, boolean read) {
         return HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .timeout(Duration.ofMillis(timeout))
+                .timeout(Duration.ofMillis(config.timeoutFor(read)))
                 .header("apiToken", apiKey)
                 .header("Accept", "application/json");
     }
@@ -104,8 +102,12 @@ public class HttpClient {
      * HTTP method is not enough: GET /payment/retry/{reference} sends the payer a
      * new prompt.
      */
-    private boolean isRead(HttpRequest request) {
-        return request.method().equals("GET") && !request.uri().getPath().contains("/payment/retry/");
+    private static boolean isRead(String method, URI uri) {
+        return method.equals("GET") && !uri.getPath().contains("/payment/retry/");
+    }
+
+    private static boolean isRead(HttpRequest request) {
+        return isRead(request.method(), request.uri());
     }
 
     /** The error for a request that got no answer and may have been carried out. */
