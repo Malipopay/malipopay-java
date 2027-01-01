@@ -65,7 +65,7 @@ public class MalipopayWebhookController {
                 System.out.println("Not paid: " + reference + ". " + event.get("message"));
                 break;
             case "payment.refunded":
-                System.out.println("Refunded: " + reference);
+                System.out.println("Refunded: " + reference + ", TZS " + ((Number) event.get("amount")).longValue());
                 break;
             case "payout.confirmed":
                 System.out.println("Payout arrived: " + reference);
@@ -255,7 +255,7 @@ public class MalipopayWebhookServlet extends HttpServlet {
                 System.out.println("Not paid: " + reference + ". " + event.get("message"));
                 break;
             case "payment.refunded":
-                System.out.println("Refunded: " + reference);
+                System.out.println("Refunded: " + reference + ", TZS " + ((Number) event.get("amount")).longValue());
                 break;
             case "payout.confirmed":
                 System.out.println("Payout arrived: " + reference);
@@ -309,7 +309,7 @@ The name is in `event`:
 | --- | --- |
 | `payment.confirmed` | Money arrived. `status` is `SUCCESSFUL` or `PAID`, or `PARTIAL` when only part of the amount has arrived |
 | `payment.failed` | A collection failed, was rejected, was cancelled or expired |
-| `payment.refunded` | A collection was refunded or reversed |
+| `payment.refunded` | A collection was refunded or reversed, in whole or in part. `amount` is what went back: compare it with what was paid |
 | `payout.approved` | A payout was approved. The money has not arrived yet |
 | `payout.confirmed` | A payout arrived |
 | `payout.failed` | A payout failed |
