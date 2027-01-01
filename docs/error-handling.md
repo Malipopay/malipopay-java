@@ -7,7 +7,6 @@ The Malipopay Java SDK uses exceptions to signal errors. Every exception extends
 ```
 MalipopayException (extends RuntimeException)
   |-- AuthenticationException    (HTTP 401)
-  |-- PermissionException        (HTTP 403)
   |-- NotFoundException          (HTTP 404)
   |-- ValidationException        (HTTP 422)
   |-- RateLimitException         (HTTP 429)
@@ -30,10 +29,9 @@ Malipopay malipopay = new Malipopay("your-api-key");
 try {
     Map<String, Object> params = new HashMap<>();
     params.put("amount", 15000);
-    params.put("phone", "255712345678");
-    params.put("provider", "Vodacom");
+    params.put("phoneNumber", "255712345678");
 
-    Map<String, Object> result = malipopay.payments().collect(params);
+    Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
 } catch (MalipopayException e) {
     System.err.println("Error: " + e.getMessage());
     System.err.println("HTTP status: " + e.getStatusCode());
@@ -63,18 +61,17 @@ try {
 - The API key was regenerated in the dashboard.
 - The `apiToken` header is missing or malformed.
 
-### PermissionException (403)
+### No Permission (403)
 
-Thrown when your API key is valid but lacks permission for the action.
+Your API key is valid but may not do this. There is no exception of its own: look at the status. Some calls are not open to API keys yet. They are listed under "Calls that need a dashboard sign-in" in the [README](../README.md).
 
 ```java
-import tz.co.malipopay.exceptions.PermissionException;
-
 try {
-    malipopay.payments().disburse(params);
-} catch (PermissionException e) {
-    System.err.println("Permission denied: " + e.getMessage());
-    // Contact Malipopay to enable disbursement
+    malipopay.payments().createLink(Map.of("amount", 50000, "phoneNumber", "255712345678"));
+} catch (MalipopayException e) {
+    if (e.getStatusCode() == 403) {
+        System.err.println("Permission denied: " + e.getMessage());
+    }
 }
 ```
 
@@ -102,19 +99,13 @@ import tz.co.malipopay.exceptions.ValidationException;
 try {
     Map<String, Object> params = new HashMap<>();
     params.put("amount", -500);
-    params.put("phone", "07123");
-    params.put("provider", "InvalidNetwork");
+    params.put("phoneNumber", "07123");
 
     malipopay.payments().collect(params);
 } catch (ValidationException e) {
     System.err.println("Validation failed: " + e.getMessage());
 
-    Map<String, String> fields = e.getFields();
-    if (fields != null) {
-        fields.forEach((field, message) ->
-            System.err.println("  " + field + ": " + message)
-        );
-    }
+    System.err.println(e.getDetails()); // the full answer, with the fields that are wrong
 }
 ```
 
@@ -128,17 +119,14 @@ import tz.co.malipopay.exceptions.RateLimitException;
 try {
     malipopay.payments().collect(params);
 } catch (RateLimitException e) {
-    int retryAfter = e.getRetryAfter(); // seconds
-    System.err.println("Rate limited. Retry after " + retryAfter + " seconds.");
-
-    Thread.sleep(retryAfter * 1000L);
-    // Then retry
+    System.err.println("Rate limited: " + e.getMessage());
+    // Put the order back in your queue and send it after 60 seconds
 }
 ```
 
 ### ApiException (5xx)
 
-Thrown when the Malipopay server encounters an internal error. These are transient -- retrying usually works.
+Thrown when the Malipopay server encounters an internal error. The payment may still have been created, so [check before you send it again](#when-a-payment-call-gets-no-clear-answer).
 
 ```java
 import tz.co.malipopay.exceptions.ApiException;
@@ -147,13 +135,13 @@ try {
     malipopay.payments().collect(params);
 } catch (ApiException e) {
     System.err.println("Server error: " + e.getMessage());
-    // Safe to retry with backoff
+    // The payment may exist: check before sending again
 }
 ```
 
 ### ConnectionException
 
-Thrown when the SDK can't connect to the API -- DNS failure, timeout, SSL error, etc.
+Thrown when the SDK gets no answer from the API: DNS failure, timeout, SSL error, etc. After a timeout the payment may exist, so [check before you send it again](#when-a-payment-call-gets-no-clear-answer).
 
 ```java
 import tz.co.malipopay.exceptions.ConnectionException;
@@ -162,7 +150,7 @@ try {
     malipopay.payments().collect(params);
 } catch (ConnectionException e) {
     System.err.println("Network error: " + e.getMessage());
-    // Check server connectivity, increase timeout if needed
+    // The payment may exist: check before sending again
 }
 ```
 
@@ -176,29 +164,23 @@ import tz.co.malipopay.exceptions.*;
 try {
     Map<String, Object> params = new HashMap<>();
     params.put("amount", 30000);
-    params.put("phone", "255712345678");
-    params.put("provider", "Vodacom");
+    params.put("phoneNumber", "255712345678");
 
-    Map<String, Object> result = malipopay.payments().collect(params);
+    Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
     System.out.println("Payment initiated: " + result.get("reference"));
 
 } catch (ValidationException e) {
     System.err.println("Invalid input: " + e.getMessage());
-    if (e.getFields() != null) {
-        e.getFields().forEach((f, m) -> System.err.println("  - " + f + ": " + m));
-    }
+    System.err.println(e.getDetails());
 
 } catch (AuthenticationException e) {
     System.err.println("Authentication failed. Check your API key.");
-
-} catch (PermissionException e) {
-    System.err.println("Permission denied: " + e.getMessage());
 
 } catch (NotFoundException e) {
     System.err.println("Not found: " + e.getMessage());
 
 } catch (RateLimitException e) {
-    System.err.println("Rate limited. Retry in " + e.getRetryAfter() + "s");
+    System.err.println("Rate limited. Wait 60 seconds.");
 
 } catch (ApiException e) {
     System.err.println("Server error: " + e.getMessage());
@@ -211,78 +193,50 @@ try {
 }
 ```
 
-## Retry Strategies
+## When a Payment Call Gets No Clear Answer
 
-| Exception | Retry? | Strategy |
-|-----------|--------|----------|
-| `AuthenticationException` | No | Fix your API key. |
-| `PermissionException` | No | Contact Malipopay support. |
-| `NotFoundException` | No | Check the ID/reference. |
-| `ValidationException` | No | Fix the request parameters. |
-| `RateLimitException` | Yes | Wait `getRetryAfter()` seconds. |
-| `ApiException` | Yes | Exponential backoff (1s, 2s, 4s, 8s). |
-| `ConnectionException` | Yes | Backoff. Check network if persistent. |
-
-### Exponential Backoff Example
+A `ConnectionException` (timeout or lost connection) or an `ApiException` (5xx, such as a `504`) means "not known". It does not mean that the payment failed: Malipopay may have created it and sent the prompt. Read the payment by its reference, and never send it again:
 
 ```java
-import tz.co.malipopay.Malipopay;
-import tz.co.malipopay.exceptions.*;
+// Your own reference, saved before you call. It is how you find the payment again.
+String reference = "ORDER-5678";
 
-import java.util.Map;
+Map<String, Object> params = new HashMap<>();
+params.put("reference", reference);
+params.put("amount", 25000);
+params.put("phoneNumber", "255712345678");
 
-public class RetryHelper {
-
-    public static Map<String, Object> collectWithRetry(
-            Malipopay malipopay,
-            Map<String, Object> params,
-            int maxRetries) throws MalipopayException {
-
-        int attempt = 0;
-
-        while (true) {
-            try {
-                return malipopay.payments().collect(params);
-
-            } catch (RateLimitException e) {
-                attempt++;
-                if (attempt > maxRetries) throw e;
-
-                try {
-                    Thread.sleep(e.getRetryAfter() * 1000L);
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
-                    throw e;
-                }
-
-            } catch (ApiException | ConnectionException e) {
-                attempt++;
-                if (attempt > maxRetries) throw e;
-
-                long delay = Math.min((long) Math.pow(2, attempt) * 1000, 30000);
-                try {
-                    Thread.sleep(delay);
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
-                    throw (MalipopayException) e;
-                }
-            }
-            // Validation, Auth, Permission, NotFound -- propagate immediately
-        }
-    }
+try {
+    malipopay.payments().collect(params);
+} catch (ConnectionException | ApiException e) {
+    // No clear answer. Look it up.
+    ApiResponse<Object> found = malipopay.payments().search(Map.of("customerReference", reference));
+    // A payment is there (docs in found.getData() is not empty): follow its status. Do not collect again.
+    // Nothing is there yet: look again in a few minutes. Do not send it again.
 }
 ```
 
-Usage:
+Two things make this work:
 
-```java
-Map<String, Object> params = new HashMap<>();
-params.put("amount", 25000);
-params.put("phone", "255712345678");
-params.put("provider", "Vodacom");
+- **Send your own `reference` with every payment**, unique for each order, and save it before the call. Malipopay stores it as `customerReference`. It is a label for finding the payment; it does not stop a second one.
+- **Check the status before you act.** A payment that is still pending can be paid at any moment.
 
-Map<String, Object> result = RetryHelper.collectWithRetry(malipopay, params, 3);
-```
+If nothing has appeared after 10 minutes, let a person check the payments in your dashboard before anyone starts a new one.
+
+For a payout, look at its status before you approve or send it again.
+
+## What to Do After Each Exception
+
+The SDK repeats reads by itself, up to 3 times. Calls that create, send or change something are always sent once. [`retries`](configuration.md#automatic-retries) changes the number for reads only.
+
+| Exception | Send the payment again? |
+|-----------|-------------------------|
+| `AuthenticationException` | No. Fix your API key. |
+| `NotFoundException` | No. Check the ID or reference. |
+| `ValidationException` | After you fix the request parameters. |
+| `RateLimitException` | After 60 seconds. The limit refuses a request before any payment is made. On `payments().retry`, it means a prompt is already on its way: wait for its result. |
+| `ApiException` | Only after a check by reference shows no payment. |
+| `ConnectionException` | Only after a check by reference shows no payment. |
 
 ## Common Errors and Solutions
 
@@ -290,8 +244,5 @@ Map<String, Object> result = RetryHelper.collectWithRetry(malipopay, params, 3);
 |---------------|-------|----------|
 | `Invalid API key` | Wrong or expired key | Regenerate in the dashboard |
 | `Phone number must start with 255` | Wrong format | Use `255712345678`, not `0712345678` |
-| `Amount must be at least 1000` | Amount too low | Check provider minimum |
-| `Invalid provider` | Typo in provider | Use: `Vodacom`, `Airtel`, `Tigo`, `Halotel`, `TTCL` |
 | `Insufficient balance` | Low account balance | Top up in the dashboard |
-| `Duplicate reference` | Reference already used | Use a unique reference per payment |
-| `Request timeout` | API didn't respond in time | Increase timeout or retry |
+| `Request timeout` | API didn't respond in time | For a payment, check its status by reference first. Then increase the timeout |

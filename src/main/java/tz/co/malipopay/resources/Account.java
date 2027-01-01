@@ -18,6 +18,7 @@ public class Account {
 
     /**
      * Get all account transactions.
+     * Needs a dashboard sign-in, not open to API keys yet.
      */
     public ApiResponse<Object> transactions() {
         return client.get("/api/v1/account/allTransaction");
@@ -25,6 +26,7 @@ public class Account {
 
     /**
      * Get account transactions with query parameters.
+     * Needs a dashboard sign-in, not open to API keys yet.
      */
     public ApiResponse<Object> transactions(Map<String, Object> queryParams) {
         return client.get("/api/v1/account/allTransaction", queryParams);

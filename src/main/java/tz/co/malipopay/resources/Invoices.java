@@ -34,7 +34,7 @@ public class Invoices {
      * List invoices with query parameters.
      */
     public ApiResponse<Object> list(Map<String, Object> queryParams) {
-        return client.get("/api/v1/invoice", queryParams);
+        return client.get("/api/v1/invoice", Filters.paged(queryParams));
     }
 
     /**
@@ -53,6 +53,7 @@ public class Invoices {
 
     /**
      * Approve a draft invoice.
+     * Needs a dashboard sign-in, not open to API keys yet.
      */
     public ApiResponse<Object> approveDraft(Map<String, Object> params) {
         return client.post("/api/v1/invoice/approve-draft", params);

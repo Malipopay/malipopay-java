@@ -32,6 +32,7 @@ public class Payments {
 
     /**
      * Disburse funds.
+     * Needs a dashboard sign-in, not open to API keys yet.
      */
     public ApiResponse<Object> disburse(Map<String, Object> params) {
         return client.post("/api/v1/payment/disbursement", params);
@@ -69,18 +70,19 @@ public class Payments {
      * List payments with query parameters.
      */
     public ApiResponse<Object> list(Map<String, Object> queryParams) {
-        return client.get("/api/v1/payment", queryParams);
+        return client.get("/api/v1/payment", Filters.paged(Filters.dated(queryParams)));
     }
 
     /**
      * Search payments.
      */
     public ApiResponse<Object> search(Map<String, Object> queryParams) {
-        return client.get("/api/v1/payment/search", queryParams);
+        return client.get("/api/v1/payment/search", Filters.paged(Filters.dated(queryParams)));
     }
 
     /**
      * Approve a payment.
+     * Needs a dashboard sign-in, not open to API keys yet.
      */
     public ApiResponse<Object> approve(Map<String, Object> params) {
         return client.post("/api/v1/payment/approve", params);

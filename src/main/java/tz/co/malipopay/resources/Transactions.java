@@ -18,6 +18,7 @@ public class Transactions {
 
     /**
      * List transactions.
+     * Needs a dashboard sign-in, not open to API keys yet.
      */
     public ApiResponse<Object> list() {
         return client.get("/api/v1/transactions");
@@ -25,6 +26,7 @@ public class Transactions {
 
     /**
      * List transactions with query parameters.
+     * Needs a dashboard sign-in, not open to API keys yet.
      */
     public ApiResponse<Object> list(Map<String, Object> queryParams) {
         return client.get("/api/v1/transactions", queryParams);
@@ -32,6 +34,7 @@ public class Transactions {
 
     /**
      * Get a transaction by ID.
+     * Needs a dashboard sign-in, not open to API keys yet.
      */
     public ApiResponse<Object> get(String id) {
         return client.get("/api/v1/transactions/" + id);
@@ -39,8 +42,9 @@ public class Transactions {
 
     /**
      * Search transactions.
+     * Needs a dashboard sign-in, not open to API keys yet.
      */
     public ApiResponse<Object> search(Map<String, Object> queryParams) {
-        return client.get("/api/v1/transactions/search", queryParams);
+        return client.get("/api/v1/transactions/search", Filters.paged(queryParams));
     }
 }

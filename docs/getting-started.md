@@ -16,7 +16,7 @@ Add the dependency to your `pom.xml`:
 <dependency>
     <groupId>tz.co.malipopay</groupId>
     <artifactId>malipopay-java</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 
@@ -25,13 +25,13 @@ Add the dependency to your `pom.xml`:
 Add the dependency to your `build.gradle`:
 
 ```groovy
-implementation 'tz.co.malipopay:malipopay-java:1.1.0'
+implementation 'tz.co.malipopay:malipopay-java:1.2.0'
 ```
 
 Or with Kotlin DSL (`build.gradle.kts`):
 
 ```kotlin
-implementation("tz.co.malipopay:malipopay-java:1.1.0")
+implementation("tz.co.malipopay:malipopay-java:1.2.0")
 ```
 
 ## Getting Your API Key
@@ -59,10 +59,9 @@ public class QuickStart {
 
         Map<String, Object> params = new HashMap<>();
         params.put("amount", 5000);
-        params.put("phone", "255712345678");
-        params.put("provider", "Vodacom");  // M-Pesa
+        params.put("phoneNumber", "255712345678");
 
-        Map<String, Object> result = malipopay.payments().collect(params);
+        Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
 
         System.out.println("Payment reference: " + result.get("reference"));
     }
@@ -73,21 +72,21 @@ When this runs, the customer at `255712345678` receives a USSD push prompt on th
 
 ## Using the Config Builder
 
-For more control, use `MalipopayConfig.builder()`:
+For more control, use `new MalipopayConfig.Builder()`:
 
 ```java
 import tz.co.malipopay.Malipopay;
 import tz.co.malipopay.MalipopayConfig;
 
-MalipopayConfig config = MalipopayConfig.builder()
-        .apiKey("your-api-key")
-        .environment("uat")       // Use UAT for testing
-        .timeout(30)              // 30-second timeout
-        .retries(2)               // Retry transient failures twice
+MalipopayConfig config = new MalipopayConfig.Builder()
+        .environment(MalipopayConfig.Environment.UAT)  // Use UAT for testing
+        .timeout(90_000)                               // milliseconds, for every call
         .build();
 
-Malipopay malipopay = new Malipopay(config);
+Malipopay malipopay = new Malipopay("your-api-key", config);
 ```
+
+A payment is always sent once: see [Configuration](configuration.md#automatic-retries).
 
 ## Choosing an Environment
 
@@ -95,15 +94,13 @@ By default the SDK connects to **production**. During development, use the **UAT
 
 ```java
 // UAT / testing
-MalipopayConfig config = MalipopayConfig.builder()
-        .apiKey("your-uat-api-key")
-        .environment("uat")
+MalipopayConfig config = new MalipopayConfig.Builder()
+        .environment(MalipopayConfig.Environment.UAT)
         .build();
 
 // Production (default)
-MalipopayConfig config = MalipopayConfig.builder()
-        .apiKey("your-production-api-key")
-        .environment("production")
+MalipopayConfig config = new MalipopayConfig.Builder()
+        .environment(MalipopayConfig.Environment.PRODUCTION)
         .build();
 ```
 
@@ -117,8 +114,7 @@ The two environments are completely separate:
 If you need a custom URL (for example, a local proxy), use the `baseUrl` option:
 
 ```java
-MalipopayConfig config = MalipopayConfig.builder()
-        .apiKey("your-api-key")
+MalipopayConfig config = new MalipopayConfig.Builder()
         .baseUrl("http://localhost:8080")
         .build();
 ```
@@ -140,17 +136,16 @@ public class MalipopayConfiguration {
     @Value("${malipopay.api-key}")
     private String apiKey;
 
-    @Value("${malipopay.environment:production}")
+    @Value("${malipopay.environment:PRODUCTION}")
     private String environment;
 
     @Bean
     public Malipopay malipopay() {
-        MalipopayConfig config = MalipopayConfig.builder()
-                .apiKey(apiKey)
-                .environment(environment)
+        MalipopayConfig config = new MalipopayConfig.Builder()
+                .environment(MalipopayConfig.Environment.valueOf(environment))
                 .build();
 
-        return new Malipopay(config);
+        return new Malipopay(apiKey, config);
     }
 }
 ```
@@ -160,7 +155,7 @@ Then in `application.yml`:
 ```yaml
 malipopay:
   api-key: ${MALIPOPAY_API_KEY}
-  environment: uat
+  environment: UAT
 ```
 
 Now inject `Malipopay` anywhere in your application:
@@ -174,13 +169,12 @@ public class PaymentService {
         this.malipopay = malipopay;
     }
 
-    public String collectPayment(int amount, String phone, String provider) {
+    public String collectPayment(int amount, String phone) {
         Map<String, Object> params = new HashMap<>();
         params.put("amount", amount);
-        params.put("phone", phone);
-        params.put("provider", provider);
+        params.put("phoneNumber", phone);
 
-        Map<String, Object> result = malipopay.payments().collect(params);
+        Map<String, Object> result = (Map<String, Object>) malipopay.payments().collect(params).getData();
         return (String) result.get("reference");
     }
 }
@@ -188,10 +182,10 @@ public class PaymentService {
 
 ## What's Next?
 
-- [Payments](payments.md) -- Collect mobile money, disburse funds, verify transactions.
-- [Customers](customers.md) -- Create and manage customer records.
-- [Invoices](invoices.md) -- Generate invoices with line items and tax.
+- [Payments](payments.md) -- Collect from a phone, share payment links, check a payment.
+- [Customers](customers.md) -- Check a number, and look a customer up.
+- [Invoices](invoices.md) -- Bill a customer, and record what they pay.
 - [SMS](sms.md) -- Send transactional and bulk SMS messages.
 - [Webhooks](webhooks.md) -- Receive real-time payment notifications.
 - [Error Handling](error-handling.md) -- Handle failures gracefully.
-- [Configuration](configuration.md) -- Fine-tune timeouts, retries, and more.
+- [Configuration](configuration.md) -- Set the timeout, and what is repeated.
