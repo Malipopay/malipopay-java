@@ -171,18 +171,37 @@ Map<String, Object> status = malipopay.payments().verify(reference);
 String paymentStatus = (String) status.get("status");
 
 switch (paymentStatus) {
-    case "SUCCESS":
+    case "SUCCESSFUL":
+    case "PAID":
         System.out.println("Payment completed! Amount: TZS " + status.get("amount"));
         // Activate the service, mark order as paid, etc.
         break;
-    case "PENDING":
-        System.out.println("Waiting for customer to confirm...");
+    case "FAILED":
+    case "REJECTED":
+    case "CUSTOMER_REJECTED":
+    case "CANCELLED":
+    case "EXPIRED":
+        System.out.println("Payment did not go through: " + paymentStatus);
         break;
     default:
-        System.out.println("Payment did not go through: " + paymentStatus);
+        // Still open: the customer can still pay. Check again later, do not collect again.
+        System.out.println("Waiting for customer to confirm...");
         break;
 }
 ```
+
+### Payment Statuses
+
+| Status | Meaning |
+| ------ | ------- |
+| `SUCCESSFUL`, `PAID` | The money arrived |
+| `PARTIAL` | Part of the amount arrived, the rest can still be paid |
+| `PENDING`, `PROCESSING`, `PROCESSED`, `APPROVED` | Still open: the customer can still pay, or the payout is on its way |
+| `AWAITING_APPROVAL` | Waiting for someone in your business to approve it |
+| `SUSPENDED` | Paused by your business |
+| `FAILED`, `REJECTED`, `CUSTOMER_REJECTED`, `CANCELLED`, `EXPIRED` | Closed without payment |
+
+Treat a status you do not know as still open, and do not collect again because of it.
 
 ### Get Payment by Reference
 
@@ -235,7 +254,7 @@ try {
 }
 ```
 
-> **When to retry vs. create new:** Use `retry()` when the original payment is in a `FAILED` or `TIMEOUT` state. If the payment was `CANCELLED` by the customer, create a new collection so they get a fresh USSD prompt.
+> **When to retry vs. create new:** Use `retry()` when the original payment is in the `FAILED` status. If the payment was `CANCELLED` by the customer, create a new collection so they get a fresh USSD prompt.
 
 ## Listing and Searching Payments
 
@@ -244,7 +263,7 @@ try {
 ```java
 Map<String, Object> payments = malipopay.payments().list();
 
-List<Map<String, Object>> items = (List<Map<String, Object>>) payments.get("items");
+List<Map<String, Object>> items = (List<Map<String, Object>>) payments.get("docs");
 for (Map<String, Object> payment : items) {
     System.out.println(payment.get("reference") + " - TZS " + payment.get("amount") + " - " + payment.get("status"));
 }
@@ -256,7 +275,7 @@ for (Map<String, Object> payment : items) {
 Map<String, Object> filters = new HashMap<>();
 filters.put("page", 1);
 filters.put("limit", 25);
-filters.put("status", "SUCCESS");
+filters.put("status", "SUCCESSFUL");
 filters.put("provider", "Vodacom");
 
 Map<String, Object> payments = malipopay.payments().list(filters);
@@ -317,7 +336,7 @@ try {
 // 3. Verify the payment
 Map<String, Object> status = malipopay.payments().verify(reference);
 
-if ("SUCCESS".equals(status.get("status"))) {
+if (List.of("SUCCESSFUL", "PAID").contains(status.get("status"))) {
     // Mark order as paid, send receipt, etc.
 }
 ```

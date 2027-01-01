@@ -227,7 +227,7 @@ try {
 } catch (ConnectionException | ApiException e) {
     // No clear answer. Look before sending again.
     ApiResponse<Object> found = malipopay.payments().search(Map.of("customerReference", reference));
-    // A payment is there: follow its status. Do not collect again.
+    // A payment is there (docs in found.getData() is not empty): follow its status. Do not collect again.
     // Nothing is there: wait a minute, look once more, then send it again.
 }
 ```
