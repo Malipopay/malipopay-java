@@ -94,9 +94,9 @@ public class HttpClient {
         return sb.toString();
     }
 
-    /** Retries the merchant set apply to every call. Otherwise only reads repeat. */
+    /** Only reads are repeated, whatever the merchant set. */
     private int retriesFor(HttpRequest request) {
-        return config.hasRetries() || isRead(request) ? config.getRetries() : 0;
+        return isRead(request) ? config.getRetries() : 0;
     }
 
     /**

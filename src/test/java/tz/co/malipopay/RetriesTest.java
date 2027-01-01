@@ -129,12 +129,23 @@ class RetriesTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"502", "429", "never", "hang-up"})
-    void everythingThatIsNotAReadIsSentOnceByDefault(String answer) throws IOException {
+    void everythingThatIsNotAReadIsSentOnce(String answer) throws IOException {
+        assertSentOnce(answer, null);
+    }
+
+    /** Our own guides once advised 2, 3 and 5 for payments. */
+    @ParameterizedTest
+    @ValueSource(strings = {"502", "429", "never", "hang-up"})
+    void theRetriesSettingDoesNotChangeThat(String answer) throws IOException {
+        assertSentOnce(answer, 2);
+    }
+
+    private void assertSentOnce(String answer, Integer retries) throws IOException {
         Map<String, Integer> expected = new LinkedHashMap<>();
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (Map.Entry<String, Consumer<Malipopay>> call : sendsOnce().entrySet()) {
             serve(answer);
-            failure(null, call.getValue());
+            failure(retries, call.getValue());
             // Java's own HTTP client repeats a GET once when the connection closes
             // with no answer, and has no setting to stop it. Of these calls only
             // payments.retry is a GET.
@@ -154,10 +165,7 @@ class RetriesTest {
 
     @ParameterizedTest
     @ValueSource(ints = {0, 1})
-    void retriesSetByTheMerchantApplyToEveryCall(int retries) throws IOException {
-        serve("502");
-        failure(retries, c -> c.payments().collect(PARAMS));
-        assertEquals(1 + retries, received.size());
+    void theRetriesSettingAppliesToReads(int retries) throws IOException {
         serve("502");
         failure(retries, c -> c.payments().list());
         assertEquals(1 + retries, received.size());

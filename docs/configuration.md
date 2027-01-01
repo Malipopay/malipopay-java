@@ -38,7 +38,7 @@ Malipopay malipopay = new Malipopay("your-api-key", config);
 | `environment` | `MalipopayConfig.Environment` | `PRODUCTION` | Which environment to connect to: `PRODUCTION` or `UAT`. |
 | `baseUrl` | `String` | `null` | Override the base URL entirely. Takes precedence over `environment`. |
 | `timeout` | `int` | `30000` | HTTP request timeout in **milliseconds**. |
-| `retries` | `int` | not set | Automatic repeats. Leave out: payments are sent once. See [Automatic Retries](#automatic-retries). |
+| `retries` | `int` | `3` | How often a read is repeated. Payments are always sent once. See [Automatic Retries](#automatic-retries). |
 | `webhookSecret` | `String` | `null` | Your webhook signing secret, used by the `Webhooks` class. |
 
 ## Environment Selection
@@ -174,26 +174,22 @@ If a request exceeds the timeout, the SDK throws a `ConnectionException`. A time
 
 ## Automatic Retries
 
-Leave `retries` out unless you have a reason to set it.
+How often a read is repeated by itself. The default is 3, and `0` repeats nothing. Reads are `list`, `get`, `search` and `verify`.
 
-| `retries` | Reads (`list`, `get`, `search`, `verify`) | Payments, payouts, links, `payments().retry`, invoices, SMS and every other change |
-|-----------|-------------------------------------------|------------------------------------------------------------------------------------|
-| left out | repeated up to 3 times | sent once |
-| `0` | sent once | sent once |
-| `n` | repeated up to `n` times | repeated up to `n` times |
+**This never applies to payments.** A payment, a payout, a link, `payments().retry`, an invoice, an SMS and every other call that creates, sends or changes something is sent once, whatever you set.
 
 A repeat happens after a 5xx, a lost connection or a timeout, and waits 1s, 2s, 4s and so on. Client errors (401, 403, 404, 422, 429) are never repeated.
 
-**Do not set `retries` on a client that takes or sends money.** When an answer is lost, the payment may already exist. Each repeat can make another payment and put another prompt on your customer's phone. Your `reference` does not prevent this. What to do instead is in [Error Handling](error-handling.md#when-a-payment-call-gets-no-clear-answer).
+Do not repeat payment calls in your own code either. When an answer is lost, the payment may already exist. Each repeat can make another payment and put another prompt on your customer's phone. Your `reference` does not prevent this. What to do instead is in [Error Handling](error-handling.md#when-a-payment-call-gets-no-clear-answer).
 
-If you want more repeats for reads, use a second client for them:
+To repeat reads more often:
 
 ```java
 MalipopayConfig config = new MalipopayConfig.Builder()
         .retries(5)
         .build();
 
-Malipopay reader = new Malipopay("your-api-key", config);
+Malipopay client = new Malipopay("your-api-key", config);
 ```
 
 Before version 1.2.0 the default of 3 applied to payments too. On an older version, set `.retries(0)` on the client you use for payments.

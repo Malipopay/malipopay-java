@@ -5,9 +5,8 @@
 ### Changed
 
 - **A payment is now sent once.** Before, when Malipopay answered with an error or too late, the SDK sent the same payment up to three more times by itself. Each time could make another payment and put another prompt on the customer's phone. Now every call that creates, sends or changes something is sent once. Lists, searches and status checks are still repeated.
-- If you set `retries` yourself, nothing changes: it still applies to every call, payments included. **If you take payments, remove that setting or use 0.** Our old examples showed `.retries(2)` and `.retries(5)`, so check whether you copied it.
+- `retries` no longer applies to payments; nothing to remove from your code. It sets how often a read is repeated, and nothing else. Our old examples showed it on clients that take payments, where every repeat could be a second payment.
 - When a payment call gets no answer, the error now says that the payment may exist and that you should check its status by reference before trying again. It is still a `ConnectionException`.
-- New: `MalipopayConfig.hasRetries()` says whether you set `retries`.
 
 ### Guides
 

@@ -57,7 +57,7 @@ MalipopayConfig config = new MalipopayConfig.Builder()
 Malipopay client = new Malipopay("your-api-key", config);
 ```
 
-Leave `retries` out. Reads (lists, searches, status checks) are then repeated up to 3 times by themselves after a 5xx or a timeout, and a payment is always sent once. If you set `retries`, it applies to payments too. See [Configuration](docs/configuration.md#automatic-retries).
+Reads (lists, searches, status checks) are repeated up to 3 times by themselves after a 5xx or a timeout, and a payment is always sent once, whatever you set. `retries` changes the number for reads only. See [Configuration](docs/configuration.md#automatic-retries).
 
 You can also override the base URL directly:
 

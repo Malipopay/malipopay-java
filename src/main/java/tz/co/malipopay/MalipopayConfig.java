@@ -21,12 +21,10 @@ public class MalipopayConfig {
         }
     }
 
-    private static final int DEFAULT_READ_RETRIES = 3;
-
     private final Environment environment;
     private final String baseUrl;
     private final int timeout;
-    private final Integer retries;
+    private final int retries;
     private final String webhookSecret;
 
     private MalipopayConfig(Builder builder) {
@@ -50,16 +48,10 @@ public class MalipopayConfig {
     }
 
     /**
-     * How many times a call is repeated. Unless {@link #hasRetries()} is true,
-     * this is for reads only, and everything else is sent once.
+     * How many times a read is repeated. Everything else is sent once.
      */
     public int getRetries() {
-        return retries != null ? retries : DEFAULT_READ_RETRIES;
-    }
-
-    /** Whether the merchant set the number of retries. */
-    public boolean hasRetries() {
-        return retries != null;
+        return retries;
     }
 
     public String getWebhookSecret() {
@@ -77,7 +69,7 @@ public class MalipopayConfig {
         private Environment environment = Environment.PRODUCTION;
         private String baseUrl = null;
         private int timeout = 30000;
-        private Integer retries = null;
+        private int retries = 3;
         private String webhookSecret = null;
 
         public Builder environment(Environment environment) {
@@ -97,9 +89,9 @@ public class MalipopayConfig {
         }
 
         /**
-         * Leave this out: reads are repeated up to 3 times, and a payment or any
-         * other change is sent once. If you set it, it applies to every call, so a
-         * payment whose first answer was lost can be made again.
+         * How often a read is repeated. Default 3. For reads only: a payment, and
+         * every other call that creates, sends or changes something, is sent once
+         * whatever you set.
          */
         public Builder retries(int retries) {
             this.retries = retries;

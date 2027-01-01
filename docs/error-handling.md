@@ -241,7 +241,7 @@ For a payout, look at its status before you approve or send it again.
 
 ## What to Do After Each Exception
 
-The SDK repeats reads by itself, up to 3 times. Calls that create, send or change something are sent once, unless you set [`retries`](configuration.md#automatic-retries).
+The SDK repeats reads by itself, up to 3 times. Calls that create, send or change something are always sent once. [`retries`](configuration.md#automatic-retries) changes the number for reads only.
 
 | Exception | Send the payment again? |
 |-----------|-------------------------|

@@ -87,7 +87,7 @@ MalipopayConfig config = new MalipopayConfig.Builder()
 Malipopay malipopay = new Malipopay("your-api-key", config);
 ```
 
-A payment is sent once. Leave `retries` out on a client that takes payments: see [Configuration](configuration.md#automatic-retries).
+A payment is always sent once: see [Configuration](configuration.md#automatic-retries).
 
 ## Choosing an Environment
 
