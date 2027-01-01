@@ -419,6 +419,10 @@ processPayment(event);
 webhookRepository.save(new ProcessedWebhook(key));
 ```
 
+**Two copies can arrive at the same moment.** Then both find nothing stored. Take a lock on the `reference` while you handle a message, or write a unique key of `reference`, `event` and `amount` in the same database transaction as the change to the order.
+
+**An old message can arrive late.** When a message comes again, it keeps the `timestamp` it was first made with, and that can be more than an hour ago. Store the `timestamp` of the last message you handled for each `reference`, and do not change the order for an older one. Otherwise a late `payment.confirmed` makes a refunded payment look paid.
+
 ### Handle Events You Do Not Know
 
 New events may be added. The SDK hands them to you with their name in `event`, also when this version does not know them. Keep a `default` branch.
